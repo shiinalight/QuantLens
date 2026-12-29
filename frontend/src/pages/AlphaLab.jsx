@@ -68,7 +68,7 @@ export default function AlphaLab({ data }) {
           )}
         </Card>
         <Card title="Signal Preview">
-          <SignalPreviewChart data={activeAlpha?.signal || data.signal} />
+          <SignalPreviewChart data={activeAlpha?.signal || []} />
         </Card>
       </div>
       <div className="grid two">

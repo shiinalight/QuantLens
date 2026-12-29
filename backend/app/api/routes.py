@@ -1,7 +1,5 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from app.quant_engine.demo_data import build_demo_payload
-from app.quant_engine.backtester import run_backtest
 from app.quant_engine.alpha_executor import run_alpha_formula
 from app.quant_engine.formula_parser import FormulaError
 from app.quant_engine.market_data import build_market_payload
@@ -12,7 +10,7 @@ from app.quant_engine.strategies import (
     volatility_breakout,
 )
 from app.quant_engine.market_overview import build_market_overview
-from app.quant_engine.portfolio import build_equal_weight_portfolio, build_optimized_portfolio
+from app.quant_engine.portfolio import build_optimized_portfolio
 from app.quant_engine.analytics import build_quant_analytics_payload
 from app.quant_engine.optimizer_service import (
     build_max_sharpe_portfolio,
@@ -27,11 +25,6 @@ class AlphaRequest(BaseModel):
     transaction_cost: float = Field(default=0.001, ge=0, le=0.1)
 
 
-@router.get("/demo")
-def demo():
-    return build_demo_payload()
-
-
 @router.get("/market/{ticker}")
 def market(ticker: str, timeframe: str = "1Y"):
     return build_market_payload(ticker.upper(), timeframe)
@@ -39,11 +32,6 @@ def market(ticker: str, timeframe: str = "1Y"):
 @router.get("/analytics/{ticker}")
 def quant_analytics(ticker: str, timeframe: str = "1Y"):
     return build_quant_analytics_payload(ticker.upper(), timeframe)
-
-@router.post("/backtest")
-def backtest(alpha_formula: str = "rank(vwap / close) - rank(volume / adv20) + ts_rank(returns, 10)"):
-    return run_backtest(alpha_formula)
-
 
 @router.post("/alpha/run")
 def run_alpha(request: AlphaRequest):
@@ -86,11 +74,6 @@ def volatility_breakout_strategy(ticker: str):
 def market_overview():
     return build_market_overview()
 
-@router.get("/portfolio/equal-weight")
-def equal_weight_portfolio():
-    return build_equal_weight_portfolio()
-
-
 @router.get("/portfolio/optimizer")
 def portfolio_optimizer():
     return build_max_sharpe_portfolio()
@@ -105,8 +88,3 @@ def optimized_portfolio(method: str):
             detail=f"Unknown portfolio method '{method}'. Valid options: {sorted(valid_methods)}",
         )
     return build_optimized_portfolio(method)
-
-
-@router.get("/optimizer/portfolio")
-def portfolio_optimizer_legacy():
-    return build_max_sharpe_portfolio()

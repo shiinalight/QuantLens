@@ -14,7 +14,6 @@ import NewsSentiment from './pages/NewsSentiment';
 import SettingsPage from './pages/SettingsPage';
 import Profile from './pages/Profile';
 import {
-  getDemo,
   getMarket,
   getMarketOverview,
   getOptimizedPortfolio,
@@ -39,7 +38,7 @@ function App(){
   const [page,setPage]=useState('Dashboard');
   const [ticker, setTicker] = useState("SPY");
   const [timeframe, setTimeframe] = useState('1Y');
-  const [data,setData]=useState({equity:[],monthly:[],drawdown:[],signal:[],strategies:[]});
+  const [data,setData]=useState({equity:[],monthly:[],drawdown:[],strategies:[]});
   const [marketOverview, setMarketOverview] = useState({ heatmap: [], volume_spikes: [] });
   const [portfolioData, setPortfolioData] = useState(null);
   const [portfolioMethod, setPortfolioMethod] = useState('equal_weight');
@@ -59,7 +58,6 @@ function App(){
     setLoadStatus('loading');
 
     Promise.all([
-      getDemo(),
       getMarket(ticker, timeframe),
       getQuantAnalytics(ticker, timeframe),
       getStrategy(
@@ -71,11 +69,10 @@ function App(){
       getStrategy('momentum', ticker, timeframe),
       getStrategy('volatility-breakout', ticker, timeframe),
     ])
-      .then(([demoData, marketData, analyticsData, maStrategy, mrStrategy, momentumStrategy, volStrategy]) => {
+      .then(([marketData, analyticsData, maStrategy, mrStrategy, momentumStrategy, volStrategy]) => {
         if (!current) return;
         setLoadStatus('ready');
         setData({
-          ...demoData,
           equity: marketData.equity,
           drawdown: marketData.drawdown,
           monthly: marketData.monthly,

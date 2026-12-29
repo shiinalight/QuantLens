@@ -3,24 +3,6 @@ import pandas as pd
 from scipy.optimize import minimize
 
 
-def equal_weight_portfolio(
-    tickers: list[str],
-) -> dict[str, float]:
-    """
-    Create equal-weight portfolio allocation.
-    """
-
-    if not tickers:
-        return {}
-
-    weight = 1 / len(tickers)
-
-    return {
-        ticker: weight
-        for ticker in tickers
-    }
-
-
 def portfolio_return(
     weights: np.ndarray,
     expected_returns: pd.Series,

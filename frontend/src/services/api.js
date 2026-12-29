@@ -30,10 +30,6 @@ async function fetchJson(path) {
   }
 }
 
-export function getDemo() {
-  return fetchJson('/api/demo');
-}
-
 export function getMarket(ticker, timeframe = '1Y') {
   return fetchJson(`/api/market/${ticker}?timeframe=${encodeURIComponent(timeframe)}`);
 }
@@ -47,10 +43,6 @@ export function getStrategy(strategyName, ticker, timeframe = '1Y') {
 
 export function getMarketOverview() {
   return fetchJson('/api/market-overview');
-}
-
-export function getPortfolioEqualWeight() {
-  return fetchJson('/api/portfolio/equal-weight');
 }
 
 export function getOptimizedPortfolio(method) {
