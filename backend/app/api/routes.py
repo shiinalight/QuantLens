@@ -15,7 +15,7 @@ from app.quant_engine.market_overview import build_market_overview
 from app.quant_engine.portfolio import build_equal_weight_portfolio, build_optimized_portfolio
 from app.quant_engine.analytics import build_quant_analytics_payload
 from app.quant_engine.optimizer_service import (
-    build_demo_optimizer,
+    build_max_sharpe_portfolio,
 )
 
 router = APIRouter()
@@ -93,7 +93,7 @@ def equal_weight_portfolio():
 
 @router.get("/portfolio/optimizer")
 def portfolio_optimizer():
-    return build_demo_optimizer()
+    return build_max_sharpe_portfolio()
 
 
 @router.get("/portfolio/{method}")
@@ -109,4 +109,4 @@ def optimized_portfolio(method: str):
 
 @router.get("/optimizer/portfolio")
 def portfolio_optimizer_legacy():
-    return build_demo_optimizer()
+    return build_max_sharpe_portfolio()

@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from scipy.optimize import minimize
 
 
 def equal_weight_portfolio(
@@ -79,16 +80,32 @@ def optimize_max_sharpe(
     risk_free_rate: float = 0.04,
 ) -> dict:
     """
-    Simplified maximum Sharpe allocation.
+    Long-only maximum Sharpe allocation, solved numerically.
 
-    Uses inverse volatility approximation.
+    Expected returns and covariance must be annualized.
     """
 
-    volatility = np.sqrt(np.diag(covariance_matrix))
+    count = len(expected_returns)
 
-    inv_vol = 1 / volatility
+    def negative_sharpe(weights):
+        return -sharpe_ratio(
+            portfolio_return(weights, expected_returns),
+            portfolio_volatility(weights, covariance_matrix),
+            risk_free_rate,
+        )
 
-    weights = inv_vol / inv_vol.sum()
+    solution = minimize(
+        negative_sharpe,
+        np.full(count, 1 / count),
+        method="SLSQP",
+        bounds=[(0, 1)] * count,
+        constraints={"type": "eq", "fun": lambda w: w.sum() - 1},
+    )
+
+    if not solution.success:
+        raise ValueError(f"Optimizer did not converge: {solution.message}")
+
+    weights = solution.x
 
     portfolio_ret = float(
         np.dot(weights, expected_returns)

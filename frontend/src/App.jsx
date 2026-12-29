@@ -42,6 +42,7 @@ function App(){
   const [marketOverview, setMarketOverview] = useState({ heatmap: [], volume_spikes: [] });
   const [portfolioData, setPortfolioData] = useState(null);
   const [portfolioMethod, setPortfolioMethod] = useState('equal_weight');
+  const [optimizer, setOptimizer] = useState(undefined);
   const [strategyParams, setStrategyParams] = useState({
     shortWindow: 20,
     longWindow: 50,
@@ -61,9 +62,8 @@ function App(){
       getStrategy('mean-reversion', ticker, timeframe),
       getStrategy('momentum', ticker, timeframe),
       getStrategy('volatility-breakout', ticker, timeframe),
-      getPortfolioOptimizer(),
     ])
-      .then(([demoData, marketData, analyticsData, maStrategy, mrStrategy, momentumStrategy, volStrategy, optimizerData]) => {
+      .then(([demoData, marketData, analyticsData, maStrategy, mrStrategy, momentumStrategy, volStrategy]) => {
         setData({
           ...demoData,
           equity: marketData.equity,
@@ -71,7 +71,6 @@ function App(){
           monthly: marketData.monthly,
           market: marketData,
           analytics: analyticsData,
-          optimizer: optimizerData,
           liveStrategy: maStrategy,
           strategies: [
             {
@@ -160,6 +159,18 @@ function App(){
       .catch((error) => console.error('Failed to fetch portfolio:', error));
   }, [ticker, timeframe, portfolioMethod, strategyParams]);
 
+  useEffect(() => {
+    let current = true;
+    setOptimizer(undefined);
+    getPortfolioOptimizer()
+      .then((result) => current && setOptimizer(result))
+      .catch((error) => {
+        console.error('Failed to fetch optimizer:', error);
+        if (current) setOptimizer(null);
+      });
+    return () => { current = false; };
+  }, []);
+
   const strategies=data.strategies||[];
 
   return (
@@ -173,7 +184,7 @@ function App(){
         {page==='Market View'&&<MarketView data={marketOverview}/>} 
         {page==='Backtests'&&<Backtests strategies={strategies} timeframe={timeframe}/>}
 
-          {page==='Portfolio'&&<Portfolio portfolio={portfolioData} method={portfolioMethod} setMethod={setPortfolioMethod} optimizer={data.optimizer} timeframe={timeframe}/>} 
+          {page==='Portfolio'&&<Portfolio portfolio={portfolioData} method={portfolioMethod} setMethod={setPortfolioMethod} optimizer={optimizer} timeframe={timeframe}/>} 
         {page==='News & Sentiment'&&<NewsSentiment marketOverview={marketOverview}/>}
         {page==='Settings'&&<SettingsPage ticker={ticker}/>} 
         {page==='Profile'&&<Profile/>}
