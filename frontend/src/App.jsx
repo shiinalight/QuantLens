@@ -10,7 +10,7 @@ import AlphaLab from './pages/AlphaLab';
 import MarketView from './pages/MarketView';
 import Backtests from './pages/Backtests';
 import Portfolio from './pages/Portfolio';
-import NewsSentiment from './pages/NewsSentiment';
+import DailyMovers from './pages/DailyMovers';
 import SettingsPage from './pages/SettingsPage';
 import Profile from './pages/Profile';
 import {
@@ -25,7 +25,7 @@ import {
 import './styles.css';
 
 const nav = [
-  ['Dashboard', Home], ['Strategy Explorer', FlaskConical], ['Alpha Lab', Brain], ['Market View', BarChart3], ['Portfolio', Wallet], ['Backtests', LineChart], ['News & Sentiment', Newspaper], ['Settings', Settings]
+  ['Dashboard', Home], ['Strategy Explorer', FlaskConical], ['Alpha Lab', Brain], ['Market View', BarChart3], ['Portfolio', Wallet], ['Backtests', LineChart], ['Daily Movers', Newspaper], ['Settings', Settings]
 ];
 
 function Sidebar({ page, setPage }) {
@@ -167,7 +167,7 @@ function App(){
         {page==='Backtests'&&<Backtests strategies={strategies} timeframe={timeframe}/>}
 
           {page==='Portfolio'&&<Portfolio portfolio={portfolioData} method={portfolioMethod} setMethod={setPortfolioMethod} optimizer={optimizer} timeframe={timeframe}/>} 
-        {page==='News & Sentiment'&&<NewsSentiment marketOverview={marketOverview}/>}
+        {page==='Daily Movers'&&<DailyMovers marketOverview={marketOverview}/>}
         {page==='Settings'&&<SettingsPage ticker={ticker} timeframe={timeframe} transactionCost={strategyParams.transactionCost}/>} 
         {page==='Profile'&&<Profile data={data} strategies={strategies}/>}
       </div>
