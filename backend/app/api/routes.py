@@ -1,8 +1,9 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.quant_engine.demo_data import build_demo_payload
 from app.quant_engine.backtester import run_backtest
 from app.quant_engine.alpha_executor import run_alpha_formula
+from app.quant_engine.formula_parser import FormulaError
 from app.quant_engine.market_data import build_market_payload
 from app.quant_engine.strategies import (
     moving_average_crossover,
@@ -23,7 +24,7 @@ router = APIRouter()
 class AlphaRequest(BaseModel):
     ticker: str = "SPY"
     formula: str = "rolling_mean(close, 20) > rolling_mean(close, 50)"
-    transaction_cost: float = 0.001
+    transaction_cost: float = Field(default=0.001, ge=0, le=0.1)
 
 
 @router.get("/demo")
@@ -46,11 +47,14 @@ def backtest(alpha_formula: str = "rank(vwap / close) - rank(volume / adv20) + t
 
 @router.post("/alpha/run")
 def run_alpha(request: AlphaRequest):
-    return run_alpha_formula(
-        ticker=request.ticker.upper(),
-        formula=request.formula,
-        transaction_cost=request.transaction_cost,
-    )
+    try:
+        return run_alpha_formula(
+            ticker=request.ticker.upper(),
+            formula=request.formula,
+            transaction_cost=request.transaction_cost,
+        )
+    except FormulaError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 @router.get("/strategy/ma-crossover/{ticker}")
 def ma_crossover(

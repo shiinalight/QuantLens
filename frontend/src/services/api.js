@@ -49,7 +49,10 @@ export async function runAlpha(payload) {
   });
 
   if (!response.ok) {
-    throw new Error(`API request failed: ${response.status}`);
+    const body = await response.json().catch(() => null);
+    throw new Error(
+      typeof body?.detail === 'string' ? body.detail : `API request failed: ${response.status}`
+    );
   }
 
   return response.json();

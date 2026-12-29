@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 
+from app.quant_engine.formula_parser import evaluate_formula
 from app.quant_engine.market_data import fetch_price_history
 from app.quant_engine.metrics import calculate_metrics
 
@@ -15,19 +16,9 @@ def run_alpha_formula(
 
     df["returns"] = df["close"].pct_change().fillna(0)
 
-    allowed_context = {
-        "close": df["close"],
-        "returns": df["returns"],
-        "rolling_mean": lambda series, window: series.rolling(int(window)).mean(),
-        "rolling_std": lambda series, window: series.rolling(int(window)).std(),
-        "pct_change": lambda series, window: series.pct_change(int(window)),
-        "np": np,
-    }
-
-    try:
-        signal_raw = eval(formula, {"__builtins__": {}}, allowed_context)
-    except Exception as error:
-        raise ValueError(f"Invalid alpha formula: {error}")
+    signal_raw = evaluate_formula(
+        formula, {"close": df["close"], "returns": df["returns"]}
+    )
 
     df["signal"] = np.where(signal_raw, 1, 0)
     df["position"] = df["signal"].shift(1).fillna(0)
