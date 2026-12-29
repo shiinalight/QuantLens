@@ -8,9 +8,13 @@ from app.quant_engine.risk_models import (
     historical_var,
     historical_cvar,
     max_drawdown,
+    beta,
 )
 from app.quant_engine.factor_models import capm_expected_return
 from app.quant_engine.timeframes import apply_timeframe
+
+
+BENCHMARK = "SPY"
 
 
 def _to_period(timeframe: str) -> str:
@@ -23,6 +27,16 @@ def _to_period(timeframe: str) -> str:
         "5Y": "5y",
     }
     return mapping.get(timeframe.upper(), "1y")
+
+
+def _beta_to_benchmark(asset: pd.DataFrame, benchmark: pd.DataFrame) -> float:
+    # Keep only dates both assets traded on, then compute returns. This matters
+    # for assets like BTC-USD that also trade on weekends.
+    prices = asset.merge(benchmark, on="date", suffixes=("_asset", "_benchmark"))
+    return beta(
+        prices["close_asset"].pct_change(),
+        prices["close_benchmark"].pct_change(),
+    )
 
 
 def build_quant_analytics_payload(ticker: str = "SPY", timeframe: str = "1Y"):
@@ -42,7 +56,11 @@ def build_quant_analytics_payload(ticker: str = "SPY", timeframe: str = "1Y"):
     mdd = max_drawdown(price_series) * 100
 
     risk_free_rate = 0.04
-    beta_value = 1.0
+    if ticker == BENCHMARK:
+        beta_value = 1.0
+    else:
+        benchmark = pd.DataFrame(fetch_price_history(BENCHMARK, period=_to_period(timeframe)))
+        beta_value = _beta_to_benchmark(df, benchmark)
     market_return = 0.10
     capm_return = capm_expected_return(
         risk_free_rate=risk_free_rate,
@@ -60,7 +78,7 @@ def build_quant_analytics_payload(ticker: str = "SPY", timeframe: str = "1Y"):
         "max_drawdown": round(float(mdd), 2),
         "capm_expected_return": round(float(capm_return), 2),
         "risk_free_rate": round(risk_free_rate * 100, 2),
-        "assumed_beta": beta_value,
+        "beta": round(beta_value, 2),
         "assumed_market_return": round(market_return * 100, 2),
         "observations": len(returns),
         "latest_log_return": round(float(log_returns.iloc[-1] * 100), 2),
