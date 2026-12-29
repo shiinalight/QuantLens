@@ -102,9 +102,11 @@ def build_market_payload(ticker: str = "SPY", timeframe: str = "1Y"):
     df["drawdown"] = (df["equity"] / df["equity"].cummax() - 1) * 100
 
     df["month"] = pd.to_datetime(df["date"]).dt.strftime("%b %y")
-    monthly_returns = df.groupby("month", sort=False)["close"].agg(
-        lambda x: (x.iloc[-1] / x.iloc[0] - 1) * 100
-    )
+    # Compound the daily returns, so the move from the last close of one month
+    # to the first close of the next is counted too.
+    monthly_returns = (
+        (1 + df["returns"].fillna(0)).groupby(df["month"], sort=False).prod() - 1
+    ) * 100
 
     daily_volatility = df["returns"].std()
     sharpe_ratio = (

@@ -33,3 +33,11 @@ def test_unknown_ticker_gives_a_clear_error(market):
     response = client.get("/api/market/NOPE")
     assert response.status_code == 502
     assert "NOPE" in response.json()["detail"]
+
+
+def test_monthly_returns_compound_to_the_total_return(market):
+    body = client.get("/api/market/SPY?timeframe=1Y").json()
+    total = 1
+    for month in body["monthly"]:
+        total *= 1 + month["return"] / 100
+    assert (total - 1) * 100 == pytest.approx(body["total_return"], abs=0.2)
