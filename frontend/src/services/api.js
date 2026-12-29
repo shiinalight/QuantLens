@@ -34,11 +34,8 @@ export function getMarket(ticker, timeframe = '1Y') {
   return fetchJson(`/api/market/${ticker}?timeframe=${encodeURIComponent(timeframe)}`);
 }
 
-export function getStrategy(strategyName, ticker, timeframe = '1Y') {
-  const separator = ticker.includes('?') ? '&' : '?';
-  return fetchJson(
-    `/api/strategy/${strategyName}/${ticker}${separator}timeframe=${encodeURIComponent(timeframe)}`
-  );
+export function getStrategy(strategyName, ticker, options) {
+  return fetchJson(`/api/strategy/${strategyName}/${ticker}?${new URLSearchParams(options)}`);
 }
 
 export function getMarketOverview() {

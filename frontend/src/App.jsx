@@ -34,6 +34,27 @@ function Sidebar({ page, setPage }) {
   </aside>
 }
 
+// Short names used by the strategy tables and cards.
+function toRow(result, category) {
+  return {
+    name: result.name,
+    category,
+    return: result.total_return,
+    alpha: result.excess_return,
+    jensensAlpha: result.jensens_alpha,
+    sharpe: result.sharpe_ratio,
+    sortino: result.sortino_ratio,
+    infoRatio: result.information_ratio,
+    beta: result.beta,
+    var95: result.var_95,
+    cvar95: result.cvar_95,
+    drawdown: result.max_drawdown,
+    turnover: result.turnover,
+    curve: result.equity,
+    benchmark: result.benchmark,
+  };
+}
+
 function App(){
   const [page,setPage]=useState('Dashboard');
   const [ticker, setTicker] = useState("SPY");
@@ -57,17 +78,19 @@ function App(){
     let current = true;
     setLoadStatus('loading');
 
+    const options = { timeframe, transaction_cost: strategyParams.transactionCost };
+
     Promise.all([
       getMarket(ticker, timeframe),
       getQuantAnalytics(ticker, timeframe),
-      getStrategy(
-        'ma-crossover',
-        `${ticker}?short_window=${strategyParams.shortWindow}&long_window=${strategyParams.longWindow}&transaction_cost=${strategyParams.transactionCost}`,
-        timeframe
-      ),
-      getStrategy('mean-reversion', ticker, timeframe),
-      getStrategy('momentum', ticker, timeframe),
-      getStrategy('volatility-breakout', ticker, timeframe),
+      getStrategy('ma-crossover', ticker, {
+        ...options,
+        short_window: Math.max(1, strategyParams.shortWindow),
+        long_window: Math.max(1, strategyParams.longWindow),
+      }),
+      getStrategy('mean-reversion', ticker, options),
+      getStrategy('momentum', ticker, options),
+      getStrategy('rising-volatility', ticker, options),
     ])
       .then(([marketData, analyticsData, maStrategy, mrStrategy, momentumStrategy, volStrategy]) => {
         if (!current) return;
@@ -80,82 +103,10 @@ function App(){
           analytics: analyticsData,
           liveStrategy: maStrategy,
           strategies: [
-            {
-              name: maStrategy.name,
-              category: 'Trend Following',
-              return: maStrategy.total_return,
-              alpha: maStrategy.excess_return,
-              jensensAlpha: maStrategy.jensens_alpha,
-              sharpe: maStrategy.sharpe_ratio,
-              sortino: maStrategy.sortino_ratio,
-              calmar: maStrategy.calmar_ratio,
-              infoRatio: maStrategy.information_ratio,
-              trackingError: maStrategy.tracking_error,
-              beta: maStrategy.beta,
-              var95: maStrategy.var_95,
-              cvar95: maStrategy.cvar_95,
-              drawdown: maStrategy.max_drawdown,
-              turnover: maStrategy.turnover,
-              curve: maStrategy.equity,
-              benchmark: maStrategy.benchmark,
-            },
-            {
-              name: mrStrategy.name,
-              category: 'Mean Reversion',
-              return: mrStrategy.total_return,
-              alpha: mrStrategy.excess_return,
-              jensensAlpha: mrStrategy.jensens_alpha,
-              sharpe: mrStrategy.sharpe_ratio,
-              sortino: mrStrategy.sortino_ratio,
-              calmar: mrStrategy.calmar_ratio,
-              infoRatio: mrStrategy.information_ratio,
-              trackingError: mrStrategy.tracking_error,
-              beta: mrStrategy.beta,
-              var95: mrStrategy.var_95,
-              cvar95: mrStrategy.cvar_95,
-              drawdown: mrStrategy.max_drawdown,
-              turnover: mrStrategy.turnover,
-              curve: mrStrategy.equity,
-              benchmark: mrStrategy.benchmark,
-            },
-            {
-              name: momentumStrategy.name,
-              category: 'Momentum',
-              return: momentumStrategy.total_return,
-              alpha: momentumStrategy.excess_return,
-              jensensAlpha: momentumStrategy.jensens_alpha,
-              sharpe: momentumStrategy.sharpe_ratio,
-              sortino: momentumStrategy.sortino_ratio,
-              calmar: momentumStrategy.calmar_ratio,
-              infoRatio: momentumStrategy.information_ratio,
-              trackingError: momentumStrategy.tracking_error,
-              beta: momentumStrategy.beta,
-              var95: momentumStrategy.var_95,
-              cvar95: momentumStrategy.cvar_95,
-              drawdown: momentumStrategy.max_drawdown,
-              turnover: momentumStrategy.turnover,
-              curve: momentumStrategy.equity,
-              benchmark: momentumStrategy.benchmark,
-            },
-            {
-              name: volStrategy.name,
-              category: 'Volatility',
-              return: volStrategy.total_return,
-              alpha: volStrategy.excess_return,
-              jensensAlpha: volStrategy.jensens_alpha,
-              sharpe: volStrategy.sharpe_ratio,
-              sortino: volStrategy.sortino_ratio,
-              calmar: volStrategy.calmar_ratio,
-              infoRatio: volStrategy.information_ratio,
-              trackingError: volStrategy.tracking_error,
-              beta: volStrategy.beta,
-              var95: volStrategy.var_95,
-              cvar95: volStrategy.cvar_95,
-              drawdown: volStrategy.max_drawdown,
-              turnover: volStrategy.turnover,
-              curve: volStrategy.equity,
-              benchmark: volStrategy.benchmark,
-            },
+            toRow(maStrategy, 'Trend Following'),
+            toRow(mrStrategy, 'Mean Reversion'),
+            toRow(momentumStrategy, 'Momentum'),
+            toRow(volStrategy, 'Volatility'),
           ],
         });
       })
@@ -203,7 +154,7 @@ function App(){
 
           {page==='Portfolio'&&<Portfolio portfolio={portfolioData} method={portfolioMethod} setMethod={setPortfolioMethod} optimizer={optimizer} timeframe={timeframe}/>} 
         {page==='News & Sentiment'&&<NewsSentiment marketOverview={marketOverview}/>}
-        {page==='Settings'&&<SettingsPage ticker={ticker}/>} 
+        {page==='Settings'&&<SettingsPage ticker={ticker} timeframe={timeframe} transactionCost={strategyParams.transactionCost}/>} 
         {page==='Profile'&&<Profile data={data} strategies={strategies}/>}
       </div>
     </div>

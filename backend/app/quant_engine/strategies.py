@@ -1,236 +1,59 @@
-import numpy as np
 import pandas as pd
 
-from app.quant_engine.market_data import load_prices
-from app.quant_engine.metrics import calculate_metrics
+from app.quant_engine.backtester import run_backtest
+from app.quant_engine.market_data import in_timeframe, load_history
+
+# Every rule returns True on days when the strategy wants to hold the asset.
 
 
-def moving_average_crossover(
-    ticker: str = "SPY",
-    short_window: int = 20,
-    long_window: int = 50,
-    transaction_cost: float = 0.001,
-):
-    prices = load_prices(ticker, "1Y")
-    df = pd.DataFrame(prices)
-
-    df["returns"] = df["close"].pct_change().fillna(0)
-    df["ma_short"] = df["close"].rolling(short_window).mean()
-    df["ma_long"] = df["close"].rolling(long_window).mean()
-
-    df["signal"] = np.where(df["ma_short"] > df["ma_long"], 1, 0)
-    df["position"] = df["signal"].shift(1).fillna(0)
-
-    df["trade"] = df["position"].diff().abs().fillna(0)
-    df["strategy_returns"] = (df["position"] * df["returns"]) - (df["trade"] * transaction_cost)
-    turnover = df["trade"].mean() * 252 * 100
-    df["equity"] = (1 + df["strategy_returns"]).cumprod() * 100
-    df["benchmark_equity"] = (1 + df["returns"]).cumprod() * 100
-    metrics = calculate_metrics(
-        strategy_returns=df["strategy_returns"],
-        benchmark_returns=df["returns"],
-    )
-
-    df["rolling_max"] = df["equity"].cummax()
-    df["drawdown"] = (df["equity"] / df["rolling_max"] - 1) * 100
-
-    total_return = df["equity"].iloc[-1] - 100
-    benchmark_return = df["benchmark_equity"].iloc[-1] - 100
-    excess_return = total_return - benchmark_return
-
-    return {
-        "name": f"MA {short_window}/{long_window} Crossover",
-        "ticker": ticker,
-        **metrics,
-        "benchmark_return": round(float(benchmark_return), 2),
-        "excess_return": round(float(excess_return), 2),
-        "turnover": round(float(turnover), 2),
-        "transaction_cost": transaction_cost,
-        "equity": [
-            {"date": row["date"], "value": round(float(row["equity"]), 2)}
-            for _, row in df.iterrows()
-        ],
-        "benchmark": [
-            {"date": row["date"], "value": round(float(row["benchmark_equity"]), 2)}
-            for _, row in df.iterrows()
-        ],
-        "signal": [
-            {
-                "date": row["date"],
-                "close": round(float(row["close"]), 2),
-                "ma_short": None if pd.isna(row["ma_short"]) else round(float(row["ma_short"]), 2),
-                "ma_long": None if pd.isna(row["ma_long"]) else round(float(row["ma_long"]), 2),
-                "position": int(row["position"]),
-            }
-            for _, row in df.iterrows()
-        ],
-    }
+def moving_average_crossover(close: pd.Series, short: int = 20, long: int = 50) -> pd.Series:
+    """Hold while the short moving average is above the long one."""
+    return close.rolling(short).mean() > close.rolling(long).mean()
 
 
-def mean_reversion(ticker: str = "SPY", lookback: int = 5):
-    prices = load_prices(ticker, "1Y")
-    df = pd.DataFrame(prices)
-
-    df["returns"] = df["close"].pct_change().fillna(0)
-
-    # If recent return is negative, expect reversal upward.
-    df["rolling_return"] = df["close"].pct_change(lookback)
-    df["signal"] = np.where(df["rolling_return"] < 0, 1, 0)
-    df["position"] = df["signal"].shift(1).fillna(0)
-
-    df["trade"] = df["position"].diff().abs().fillna(0)
-    transaction_cost = 0.001
-    df["strategy_returns"] = (df["position"] * df["returns"]) - (df["trade"] * transaction_cost)
-    turnover = df["trade"].mean() * 252 * 100
-
-    df["equity"] = (1 + df["strategy_returns"]).cumprod() * 100
-    df["benchmark_equity"] = (1 + df["returns"]).cumprod() * 100
-    metrics = calculate_metrics(
-        strategy_returns=df["strategy_returns"],
-        benchmark_returns=df["returns"],
-    )
-    df["rolling_max"] = df["equity"].cummax()
-    df["drawdown"] = (df["equity"] / df["rolling_max"] - 1) * 100
-
-    total_return = df["equity"].iloc[-1] - 100
-    benchmark_return = df["benchmark_equity"].iloc[-1] - 100
-    excess_return = total_return - benchmark_return
-
-    return {
-        "name": f"Mean Reversion {lookback}D",
-        "ticker": ticker,
-        **metrics,
-        "benchmark_return": round(float(benchmark_return), 2),
-        "excess_return": round(float(excess_return), 2),
-        "turnover": round(float(turnover), 2),
-        "transaction_cost": transaction_cost,
-        "equity": [
-            {"date": row["date"], "value": round(float(row["equity"]), 2)}
-            for _, row in df.iterrows()
-        ],
-        "benchmark": [
-            {"date": row["date"], "value": round(float(row["benchmark_equity"]), 2)}
-            for _, row in df.iterrows()
-        ],
-        "signal": [
-            {
-                "date": row["date"],
-                "close": round(float(row["close"]), 2),
-                "rolling_return": None if pd.isna(row["rolling_return"]) else round(float(row["rolling_return"]), 4),
-                "position": int(row["position"]),
-            }
-            for _, row in df.iterrows()
-        ],
-    }
+def mean_reversion(close: pd.Series, lookback: int = 5) -> pd.Series:
+    """Hold after a falling week, betting on a rebound."""
+    return close.pct_change(lookback) < 0
 
 
-def momentum(ticker: str = "SPY", lookback: int = 20):
-    prices = load_prices(ticker, "1Y")
-    df = pd.DataFrame(prices)
+def momentum(close: pd.Series, lookback: int = 20) -> pd.Series:
+    """Hold while the price is above its level of one month ago."""
+    return close.pct_change(lookback) > 0
 
-    df["returns"] = df["close"].pct_change().fillna(0)
-    df["momentum"] = df["close"].pct_change(lookback)
 
-    df["signal"] = np.where(df["momentum"] > 0, 1, 0)
-    df["position"] = df["signal"].shift(1).fillna(0)
+def rising_volatility(close: pd.Series, lookback: int = 20) -> pd.Series:
+    """Hold while volatility is above its own recent average."""
+    volatility = close.pct_change().rolling(lookback).std()
+    return volatility > volatility.rolling(lookback).mean()
 
-    df["trade"] = df["position"].diff().abs().fillna(0)
-    transaction_cost = 0.001
-    df["strategy_returns"] = (df["position"] * df["returns"]) - (df["trade"] * transaction_cost)
-    turnover = df["trade"].mean() * 252 * 100
 
-    df["equity"] = (1 + df["strategy_returns"]).cumprod() * 100
-    df["benchmark_equity"] = (1 + df["returns"]).cumprod() * 100
-    metrics = calculate_metrics(
-        strategy_returns=df["strategy_returns"],
-        benchmark_returns=df["returns"],
-    )
-    df["rolling_max"] = df["equity"].cummax()
-    df["drawdown"] = (df["equity"] / df["rolling_max"] - 1) * 100
+RULES = {
+    "mean-reversion": ("Mean Reversion 5D", mean_reversion),
+    "momentum": ("Momentum 20D", momentum),
+    "rising-volatility": ("Rising Volatility 20D", rising_volatility),
+}
 
-    total_return = df["equity"].iloc[-1] - 100
-    benchmark_return = df["benchmark_equity"].iloc[-1] - 100
-    excess_return = total_return - benchmark_return
 
-    return {
-        "name": f"Momentum {lookback}D",
-        "ticker": ticker,
-        **metrics,
-        "benchmark_return": round(float(benchmark_return), 2),
-        "excess_return": round(float(excess_return), 2),
-        "turnover": round(float(turnover), 2),
-        "transaction_cost": transaction_cost,
-        "equity": [
-            {"date": row["date"], "value": round(float(row["equity"]), 2)}
-            for _, row in df.iterrows()
-        ],
-        "benchmark": [
-            {"date": row["date"], "value": round(float(row["benchmark_equity"]), 2)}
-            for _, row in df.iterrows()
-        ],
-        "signal": [
-            {
-                "date": row["date"],
-                "close": round(float(row["close"]), 2),
-                "momentum": None if pd.isna(row["momentum"]) else round(float(row["momentum"]), 4),
-                "position": int(row["position"]),
-            }
-            for _, row in df.iterrows()
-        ],
-    }
-def volatility_breakout(ticker: str = "SPY", lookback: int = 20):
-    prices = load_prices(ticker, "1Y")
-    df = pd.DataFrame(prices)
+def run_strategy(name: str, ticker: str, timeframe: str, transaction_cost: float) -> dict:
+    label, rule = RULES[name]
+    history = load_history(ticker, timeframe)
+    result = run_backtest(history, rule(history["close"]), ticker, timeframe, transaction_cost)
+    return {"name": label, **result}
 
-    df["returns"] = df["close"].pct_change().fillna(0)
-    df["volatility"] = df["returns"].rolling(lookback).std()
-    df["volatility_threshold"] = df["volatility"].rolling(lookback).mean()
 
-    df["signal"] = np.where(df["volatility"] > df["volatility_threshold"], 1, 0)
-    df["position"] = df["signal"].shift(1).fillna(0)
+def run_moving_average(
+    ticker: str, timeframe: str, transaction_cost: float, short: int, long: int
+) -> dict:
+    history = load_history(ticker, timeframe)
+    close = history["close"]
+    signal = moving_average_crossover(close, short, long)
+    result = run_backtest(history, signal, ticker, timeframe, transaction_cost)
 
-    df["trade"] = df["position"].diff().abs().fillna(0)
-    transaction_cost = 0.001
-    df["strategy_returns"] = (df["position"] * df["returns"]) - (df["trade"] * transaction_cost)
-    turnover = df["trade"].mean() * 252 * 100
+    # The signal chart also draws both averages.
+    window = in_timeframe(history["date"], timeframe)
+    averages = {"ma_short": close.rolling(short).mean(), "ma_long": close.rolling(long).mean()}
+    for key, values in averages.items():
+        for point, value in zip(result["signal"], values[window]):
+            point[key] = None if pd.isna(value) else round(float(value), 2)
 
-    df["equity"] = (1 + df["strategy_returns"]).cumprod() * 100
-    df["benchmark_equity"] = (1 + df["returns"]).cumprod() * 100
-    metrics = calculate_metrics(
-        strategy_returns=df["strategy_returns"],
-        benchmark_returns=df["returns"],
-    )
-    df["rolling_max"] = df["equity"].cummax()
-    df["drawdown"] = (df["equity"] / df["rolling_max"] - 1) * 100
-
-    total_return = df["equity"].iloc[-1] - 100
-    benchmark_return = df["benchmark_equity"].iloc[-1] - 100
-    excess_return = total_return - benchmark_return
-
-    return {
-        "name": f"Volatility Breakout {lookback}D",
-        "ticker": ticker,
-        **metrics,
-        "benchmark_return": round(float(benchmark_return), 2),
-        "excess_return": round(float(excess_return), 2),
-        "turnover": round(float(turnover), 2),
-        "transaction_cost": transaction_cost,
-        "equity": [
-            {"date": row["date"], "value": round(float(row["equity"]), 2)}
-            for _, row in df.iterrows()
-        ],
-        "benchmark": [
-            {"date": row["date"], "value": round(float(row["benchmark_equity"]), 2)}
-            for _, row in df.iterrows()
-        ],
-        "signal": [
-            {
-                "date": row["date"],
-                "close": round(float(row["close"]), 2),
-                "volatility": None if pd.isna(row["volatility"]) else round(float(row["volatility"]), 4),
-                "volatility_threshold": None if pd.isna(row["volatility_threshold"]) else round(float(row["volatility_threshold"]), 4),
-                "position": int(row["position"]),
-            }
-            for _, row in df.iterrows()
-        ],
-    }
+    return {"name": f"MA {short}/{long} Crossover", **result}

@@ -93,7 +93,7 @@ export default function Profile({ data, strategies }) {
       </div>
 
       <div className="grid two">
-        <Card title="Strategy Backtests, Past Year">
+        <Card title="Strategy Backtests">
           <div className="strategy-table">
             <div className="strategy-header">
               <span>Strategy</span>

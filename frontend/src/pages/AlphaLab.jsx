@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Chart, { SignalPreviewChart } from '../components/Chart';
 import Card from '../components/Card';
 import { fmt } from '../utils/format';
@@ -6,12 +6,15 @@ import { runAlpha } from '../services/api';
 
 export default function AlphaLab({ data }) {
   const [formula, setFormula] = useState('rolling_mean(close, 20) > rolling_mean(close, 50)');
-  const [alphaResult, setAlphaResult] = useState(data.liveStrategy);
+  const [alphaResult, setAlphaResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showSettings, setShowSettings] = useState(false);
   const [transactionCost, setTransactionCost] = useState(0.001);
   const activeAlpha = alphaResult || data.liveStrategy;
+
+  // A result belongs to the ticker and timeframe it was run for.
+  useEffect(() => setAlphaResult(null), [data.market?.ticker, data.market?.timeframe]);
 
   async function handleRunAlpha() {
     setLoading(true);
@@ -19,6 +22,7 @@ export default function AlphaLab({ data }) {
     try {
       const result = await runAlpha({
         ticker: data.market?.ticker || 'SPY',
+        timeframe: data.market?.timeframe || '1Y',
         formula,
         transaction_cost: transactionCost,
       });
