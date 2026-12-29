@@ -67,6 +67,10 @@ export function getQuantAnalytics(ticker, timeframe = '1Y') {
   return fetchJson(`/api/analytics/${ticker}?timeframe=${encodeURIComponent(timeframe)}`);
 }
 
+export function getMonteCarlo(ticker, timeframe) {
+  return fetchJson(`/api/monte-carlo/${ticker}?timeframe=${timeframe}`);
+}
+
 export function getPortfolioOptimizer() {
   return fetchJson('/api/portfolio/optimizer');
 }

@@ -20,6 +20,7 @@ import {
   getStrategy,
   getQuantAnalytics,
   getPortfolioOptimizer,
+  getMonteCarlo,
 } from './services/api';
 import './styles.css';
 
@@ -70,6 +71,7 @@ function App(){
   });
 
   const [optimizer, setOptimizer] = useState(undefined);
+  const [simulation, setSimulation] = useState(undefined);
   const [loadStatus, setLoadStatus] = useState('loading');
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -138,6 +140,18 @@ function App(){
     return () => { current = false; };
   }, [reloadKey]);
 
+  useEffect(() => {
+    let current = true;
+    setSimulation(undefined);
+    getMonteCarlo(ticker, timeframe)
+      .then((result) => current && setSimulation(result))
+      .catch((error) => {
+        console.error('Failed to fetch simulation:', error);
+        if (current) setSimulation(null);
+      });
+    return () => { current = false; };
+  }, [ticker, timeframe, reloadKey]);
+
   const strategies=data.strategies||[];
 
   return (
@@ -146,7 +160,7 @@ function App(){
       <div className="content">
         <Topbar ticker={ticker} setTicker={setTicker} timeframe={timeframe} setTimeframe={setTimeframe} page={page} setPage={setPage}/>
         <LoadStatus status={loadStatus} onRetry={() => setReloadKey((key) => key + 1)}/>
-        {page==='Dashboard'&&<Dashboard data={data} timeframe={timeframe}/>} 
+        {page==='Dashboard'&&<Dashboard data={data} timeframe={timeframe} simulation={simulation}/>} 
         {page==='Strategy Explorer'&&<StrategyExplorer strategies={strategies} strategyParams={strategyParams} setStrategyParams={setStrategyParams}/>} 
         {page==='Alpha Lab'&&<AlphaLab data={data}/>} 
         {page==='Market View'&&<MarketView data={marketOverview}/>} 

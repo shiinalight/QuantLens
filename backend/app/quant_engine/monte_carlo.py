@@ -1,8 +1,7 @@
 import numpy as np
 import pandas as pd
 
-
-TRADING_DAYS = 252
+from app.quant_engine.config import TRADING_DAYS
 
 
 def simulate_gbm_paths(
@@ -54,8 +53,8 @@ def summarize_simulations(paths: pd.DataFrame) -> dict:
     return {
         "expected_final_price": round(float(final_prices.mean()), 2),
         "median_final_price": round(float(final_prices.median()), 2),
-        "worst_case_5pct": round(float(np.percentile(final_prices, 5)), 2),
-        "best_case_95pct": round(float(np.percentile(final_prices, 95)), 2),
+        "percentile_5": round(float(np.percentile(final_prices, 5)), 2),
+        "percentile_95": round(float(np.percentile(final_prices, 95)), 2),
         "min_final_price": round(float(final_prices.min()), 2),
         "max_final_price": round(float(final_prices.max()), 2),
         "simulations": int(paths.shape[1]),

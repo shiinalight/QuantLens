@@ -6,7 +6,7 @@ from app.quant_engine.market_data import build_market_payload
 from app.quant_engine.strategies import RULES, run_moving_average, run_strategy
 from app.quant_engine.market_overview import build_market_overview
 from app.quant_engine.portfolio import METHODS, build_optimized_portfolio
-from app.quant_engine.analytics import build_quant_analytics_payload
+from app.quant_engine.analytics import build_price_simulation, build_quant_analytics_payload
 from app.quant_engine.optimizer_service import (
     build_max_sharpe_portfolio,
 )
@@ -28,6 +28,12 @@ def market(ticker: str, timeframe: str = "1Y"):
 @router.get("/analytics/{ticker}")
 def quant_analytics(ticker: str, timeframe: str = "1Y"):
     return build_quant_analytics_payload(ticker.upper(), timeframe)
+
+
+@router.get("/monte-carlo/{ticker}")
+def monte_carlo(ticker: str, timeframe: str = "1Y"):
+    return build_price_simulation(ticker.upper(), timeframe)
+
 
 @router.post("/alpha/run")
 def run_alpha(request: AlphaRequest):

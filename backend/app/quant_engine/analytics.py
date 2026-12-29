@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 from app.quant_engine.config import (
@@ -7,6 +8,7 @@ from app.quant_engine.config import (
     periods_per_year,
 )
 from app.quant_engine.market_data import load_prices
+from app.quant_engine.monte_carlo import build_monte_carlo_payload
 from app.quant_engine.risk_models import (
     calculate_returns,
     calculate_log_returns,
@@ -29,6 +31,35 @@ def _beta_to_benchmark(asset: pd.DataFrame, benchmark: pd.DataFrame) -> float:
     )
 
 
+def estimate_beta(ticker: str, prices: pd.DataFrame, timeframe: str) -> float:
+    if ticker == BENCHMARK:
+        return 1.0
+    return _beta_to_benchmark(prices, load_prices(BENCHMARK, timeframe))
+
+
+def build_price_simulation(ticker: str, timeframe: str) -> dict:
+    """
+    Simulate one year ahead with geometric Brownian motion.
+
+    Volatility comes from the timeframe. The drift is the CAPM expected return,
+    because an average of past returns is too noisy to extrapolate.
+    """
+    df = load_prices(ticker, timeframe)
+    volatility = annualized_volatility(
+        calculate_returns(df["close"]), periods_per_year(ticker)
+    )
+    expected_return = capm_expected_return(
+        RISK_FREE_RATE, estimate_beta(ticker, df, timeframe), MARKET_RETURN
+    )
+    result = build_monte_carlo_payload(
+        last_price=float(df["close"].iloc[-1]),
+        mean_return=float(np.log1p(expected_return)),
+        volatility=volatility,
+        simulations=5000,
+    )
+    return {"ticker": ticker, "last_price": round(float(df["close"].iloc[-1]), 2), **result}
+
+
 def build_quant_analytics_payload(ticker: str = "SPY", timeframe: str = "1Y"):
     df = load_prices(ticker, timeframe)
     price_series = df["close"]
@@ -42,10 +73,7 @@ def build_quant_analytics_payload(ticker: str = "SPY", timeframe: str = "1Y"):
     cvar_95 = historical_cvar(returns, 0.95) * 100
     mdd = max_drawdown(price_series) * 100
 
-    if ticker == BENCHMARK:
-        beta_value = 1.0
-    else:
-        beta_value = _beta_to_benchmark(df, load_prices(BENCHMARK, timeframe))
+    beta_value = estimate_beta(ticker, df, timeframe)
     capm_return = capm_expected_return(
         risk_free_rate=RISK_FREE_RATE,
         beta_value=beta_value,
