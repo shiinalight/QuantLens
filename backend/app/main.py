@@ -1,6 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from app.api.routes import router
+from app.quant_engine.market_data import MarketDataError
 
 app = FastAPI(title="QuantLens API", version="0.1.0")
 
@@ -18,6 +20,12 @@ app.add_middleware(
 )
 
 app.include_router(router, prefix="/api")
+
+
+@app.exception_handler(MarketDataError)
+def market_data_error(request: Request, error: MarketDataError):
+    return JSONResponse(status_code=502, content={"detail": str(error)})
+
 
 @app.get("/")
 def root():

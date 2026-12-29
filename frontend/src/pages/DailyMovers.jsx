@@ -2,15 +2,15 @@ import React from 'react';
 import Card from '../components/Card';
 import { fmt } from '../utils/format';
 
-export default function NewsSentiment({ marketOverview }) {
+export default function DailyMovers({ marketOverview }) {
   const movers = [...(marketOverview?.heatmap || [])]
     .sort((a, b) => Math.abs(b.daily_return) - Math.abs(a.daily_return))
     .slice(0, 6);
 
   return (
     <main className="page">
-      <h1>News & Sentiment</h1>
-      <p>Market movement proxy using real daily returns and volume activity</p>
+      <h1>Daily Movers</h1>
+      <p>Largest price moves in the watchlist today</p>
 
       <div className="grid two">
         <Card title="Largest Daily Movers">
@@ -29,13 +29,13 @@ export default function NewsSentiment({ marketOverview }) {
           </table>
         </Card>
 
-        <Card title="Sentiment Proxy">
+        <Card title="Direction">
           <div className="summary">
             {(marketOverview?.heatmap || []).map((item) => (
               <div key={item.ticker}>
                 <span>{item.ticker}</span>
                 <b className={item.daily_return >= 0 ? 'good' : 'bad'}>
-                  {item.daily_return >= 0 ? 'Bullish' : 'Bearish'}
+                  {item.daily_return >= 0 ? 'Up' : 'Down'}
                 </b>
               </div>
             ))}

@@ -1,49 +1,57 @@
-import numpy as np
 import pandas as pd
 
-TRADING_DAYS = 252
+from app.quant_engine.config import RISK_FREE_RATE, periods_per_year
+from app.quant_engine.market_data import in_timeframe
+from app.quant_engine.metrics import calculate_metrics
 
 
-def sharpe_ratio(returns: pd.Series) -> float:
-    return float(np.sqrt(TRADING_DAYS) * returns.mean() / (returns.std() + 1e-12))
-
-
-def sortino_ratio(returns: pd.Series) -> float:
-    downside = returns[returns < 0].std()
-    return float(np.sqrt(TRADING_DAYS) * returns.mean() / (downside + 1e-12))
-
-
-def max_drawdown(equity: pd.Series) -> float:
-    peak = equity.cummax()
-    dd = equity / peak - 1
-    return float(dd.min())
-
-
-def turnover(weights: pd.Series) -> float:
-    return float(weights.diff().abs().mean())
-
-
-def run_backtest(alpha_formula: str):
-    """Educational vectorized backtest scaffold.
-
-    Current implementation uses synthetic OHLCV-like data so the repo runs immediately.
-    Next milestone: plug in yfinance/polygon data and parse a safer alpha DSL.
+def run_backtest(
+    history: pd.DataFrame,
+    signal: pd.Series,
+    ticker: str,
+    timeframe: str,
+    transaction_cost: float,
+) -> dict:
     """
-    rng = np.random.default_rng(123)
-    dates = pd.date_range("2023-01-01", periods=252, freq="B")
-    returns = pd.Series(rng.normal(0.0007, 0.012, len(dates)), index=dates)
-    raw_signal = -returns.rolling(5).mean().fillna(0) + returns.rolling(20).mean().fillna(0)
-    weights = raw_signal.rank(pct=True) - 0.5
-    strategy_returns = weights.shift(1).fillna(0) * returns
-    equity = (1 + strategy_returns).cumprod()
+    Long/cash backtest of one asset.
+
+    A signal at today's close is traded at that close and earns tomorrow's
+    return, so no future price is used. Cash earns the risk-free rate. The first
+    day of the timeframe is the starting point: nothing is held before it.
+    """
+    periods = periods_per_year(ticker)
+    window = in_timeframe(history["date"], timeframe)
+
+    position = signal.astype(float).shift(1, fill_value=0.0)[window].reset_index(drop=True)
+    asset = history["close"].pct_change()[window].reset_index(drop=True)
+    position.iloc[0] = 0.0
+    asset.iloc[0] = 0.0
+
+    trades = position.diff().abs().fillna(0)
+    cash = (1 - position) * RISK_FREE_RATE / periods
+    cash.iloc[0] = 0.0
+    returns = position * asset + cash - trades * transaction_cost
+
+    dates = history["date"][window].tolist()
+    closes = history["close"][window].tolist()
+    equity = (1 + returns).cumprod() * 100
+    benchmark = (1 + asset).cumprod() * 100
+
+    def curve(values):
+        return [{"date": day, "value": round(float(v), 2)} for day, v in zip(dates, values)]
+
     return {
-        "alpha_formula": alpha_formula,
-        "metrics": {
-            "total_return": float(equity.iloc[-1] - 1),
-            "sharpe": sharpe_ratio(strategy_returns),
-            "sortino": sortino_ratio(strategy_returns),
-            "max_drawdown": max_drawdown(equity),
-            "turnover": turnover(weights),
-        },
-        "equity": [{"date": str(k.date()), "value": float(v)} for k, v in equity.items()],
+        "ticker": ticker,
+        "timeframe": timeframe.upper(),
+        **calculate_metrics(returns.iloc[1:], asset.iloc[1:], periods),
+        "benchmark_return": round(float(benchmark.iloc[-1] - 100), 2),
+        "excess_return": round(float(equity.iloc[-1] - benchmark.iloc[-1]), 2),
+        "turnover": round(float(trades.iloc[1:].mean() * periods * 100), 2),
+        "transaction_cost": transaction_cost,
+        "equity": curve(equity),
+        "benchmark": curve(benchmark),
+        "signal": [
+            {"date": day, "close": round(close, 2), "position": int(held)}
+            for day, close, held in zip(dates, closes, position)
+        ],
     }

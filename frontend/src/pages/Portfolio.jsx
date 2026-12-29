@@ -19,7 +19,7 @@ export default function Portfolio({ portfolio, method, setMethod, optimizer }) {
   return (
     <main className="page">
       <h1>Portfolio</h1>
-      <p>Equal-weight multi-asset portfolio analytics</p>
+      <p>Multi-asset portfolio analytics, past year</p>
 
       <Card title="Maximum Sharpe Portfolio">
         <p className="muted">
@@ -58,8 +58,14 @@ export default function Portfolio({ portfolio, method, setMethod, optimizer }) {
         <option value="equal_weight">Equal Weight</option>
         <option value="min_volatility">Minimum Volatility</option>
         <option value="max_sharpe">Maximum Sharpe</option>
-        <option value="risk_parity">Risk Parity</option>
+        <option value="inverse_volatility">Inverse Volatility</option>
       </select>
+
+      {portfolio.in_sample && (
+        <p className="muted">
+          These weights were fitted to the same year shown below, so the results look better than real trading would.
+        </p>
+      )}
 
       <div className="metrics">
         <Metric label="Total Return" value={fmt(portfolio.total_return, '%')} tone={portfolio.total_return >= 0 ? 'good' : 'bad'} />

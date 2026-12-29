@@ -53,8 +53,8 @@ class TestMonteCarlo(unittest.TestCase):
         expected_keys = {
             "expected_final_price",
             "median_final_price",
-            "worst_case_5pct",
-            "best_case_95pct",
+            "percentile_5",
+            "percentile_95",
             "min_final_price",
             "max_final_price",
             "simulations",

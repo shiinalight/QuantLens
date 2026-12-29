@@ -1,30 +1,28 @@
-import pandas as pd
-import yfinance as yf
+from app.quant_engine.market_data import download_prices
 
 
 WATCHLIST = ["AAPL", "MSFT", "AMZN", "TSLA", "NVDA", "JPM", "BAC", "LLY", "JNJ", "CAT", "GE", "AMD"]
 
 
 def build_market_overview():
+    data = download_prices(WATCHLIST, "1mo")
     results = []
 
     for ticker in WATCHLIST:
-        data = yf.download(ticker, period="5d", auto_adjust=True, progress=False)
+        close = data["Close"][ticker].dropna()
+        volume = data["Volume"][ticker].dropna()
 
-        if data.empty or len(data) < 2:
+        if len(close) < 6 or volume.empty:
             continue
 
-        if isinstance(data.columns, pd.MultiIndex):
-            data.columns = data.columns.get_level_values(0)
-
-        close_today = float(data["Close"].iloc[-1])
-        close_prev = float(data["Close"].iloc[-2])
-        volume_today = int(data["Volume"].iloc[-1])
-        avg_volume = float(data["Volume"].tail(5).mean())
+        close_today = float(close.iloc[-1])
+        close_prev = float(close.iloc[-2])
+        volume_today = int(volume.iloc[-1])
+        avg_volume = float(volume.tail(5).mean())
 
         daily_return = ((close_today / close_prev) - 1) * 100
-        five_day_return = ((close_today / float(data["Close"].iloc[-5])) - 1) * 100
-        rolling_volatility = data["Close"].pct_change().tail(5).std() * (252 ** 0.5) * 100
+        five_day_return = ((close_today / float(close.iloc[-6])) - 1) * 100
+        rolling_volatility = close.pct_change().tail(5).std() * (252 ** 0.5) * 100
         volume_ratio = volume_today / avg_volume if avg_volume else 0
 
         results.append({

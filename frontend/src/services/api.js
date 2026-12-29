@@ -30,27 +30,16 @@ async function fetchJson(path) {
   }
 }
 
-export function getDemo() {
-  return fetchJson('/api/demo');
-}
-
 export function getMarket(ticker, timeframe = '1Y') {
   return fetchJson(`/api/market/${ticker}?timeframe=${encodeURIComponent(timeframe)}`);
 }
 
-export function getStrategy(strategyName, ticker, timeframe = '1Y') {
-  const separator = ticker.includes('?') ? '&' : '?';
-  return fetchJson(
-    `/api/strategy/${strategyName}/${ticker}${separator}timeframe=${encodeURIComponent(timeframe)}`
-  );
+export function getStrategy(strategyName, ticker, options) {
+  return fetchJson(`/api/strategy/${strategyName}/${ticker}?${new URLSearchParams(options)}`);
 }
 
 export function getMarketOverview() {
   return fetchJson('/api/market-overview');
-}
-
-export function getPortfolioEqualWeight() {
-  return fetchJson('/api/portfolio/equal-weight');
 }
 
 export function getOptimizedPortfolio(method) {
@@ -76,6 +65,10 @@ export async function runAlpha(payload) {
 
 export function getQuantAnalytics(ticker, timeframe = '1Y') {
   return fetchJson(`/api/analytics/${ticker}?timeframe=${encodeURIComponent(timeframe)}`);
+}
+
+export function getMonteCarlo(ticker, timeframe) {
+  return fetchJson(`/api/monte-carlo/${ticker}?timeframe=${timeframe}`);
 }
 
 export function getPortfolioOptimizer() {

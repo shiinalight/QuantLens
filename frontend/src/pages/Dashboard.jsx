@@ -30,7 +30,28 @@ function Summary({ data }) {
   );
 }
 
-export default function Dashboard({ data, timeframe }) {
+function Simulation({ simulation }) {
+  const price = (key) => {
+    if (simulation === null) return 'Unavailable';
+    return simulation ? `$${simulation.summary[key].toFixed(2)}` : 'Loading...';
+  };
+
+  return (
+    <Card title="Monte Carlo: Price in One Year">
+      <p className="muted">
+        5,000 random paths using past volatility and the CAPM expected return. A range of outcomes, not a prediction.
+      </p>
+      <div className="metrics">
+        <Metric label="5th Percentile" value={price('percentile_5')} />
+        <Metric label="Median" value={price('median_final_price')} />
+        <Metric label="Average" value={price('expected_final_price')} />
+        <Metric label="95th Percentile" value={price('percentile_95')} />
+      </div>
+    </Card>
+  );
+}
+
+export default function Dashboard({ data, timeframe, simulation }) {
   return (
     <main className="page">
       <h1>Dashboard</h1>
@@ -129,6 +150,9 @@ export default function Dashboard({ data, timeframe }) {
       <div className="grid two">
         <Card title="Monthly Returns"><Bars data={data.monthly} /></Card>
         <Card title="Drawdown"><Drawdown data={data.drawdown} /></Card>
+      </div>
+      <div className="grid">
+        <Simulation simulation={simulation} />
       </div>
     </main>
   );

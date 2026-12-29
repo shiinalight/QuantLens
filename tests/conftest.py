@@ -7,29 +7,47 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
 
-from app.quant_engine import alpha_executor, analytics
+from app.quant_engine import market_data
+
+DAYS = pd.bdate_range(end="2026-06-30", periods=520, name="Date")
+CALENDAR = pd.date_range(DAYS[0], DAYS[-1], name="Date")
 
 
-def make_prices(returns, dates):
-    closes = 100 * np.cumprod(1 + np.asarray(returns))
-    return [
-        {"date": day.strftime("%Y-%m-%d"), "close": float(close), "volume": 1}
-        for day, close in zip(dates, closes)
-    ]
+def series(returns, dates):
+    return pd.Series(100 * np.cumprod(1 + np.asarray(returns)), index=dates)
 
 
 @pytest.fixture
-def market(monkeypatch):
-    """SPY, a stock that moves twice as much, and an asset that trades every day."""
-    days = pd.bdate_range("2025-01-01", periods=252)
-    spy = np.random.default_rng(1).normal(0.0005, 0.01, 252)
-    calendar = pd.date_range(days[0], days[-1])
-    daily = np.random.default_rng(2).normal(0, 0.03, len(calendar))
-    data = {
-        "SPY": make_prices(spy, days),
-        "DOUBLE": make_prices(2 * spy, days),
-        "BTC-USD": make_prices(daily, calendar),
+def prices():
+    """Two years of made-up prices. DOUBLE moves twice as much as SPY."""
+    rng = np.random.default_rng(1)
+    spy = rng.normal(0.0005, 0.01, len(DAYS))
+    names = {
+        name: series(0.8 * spy + rng.normal(0.0002, 0.01, len(DAYS)), DAYS)
+        for name in ["QQQ", "IWM", "TLT", "AAPL", "MSFT", "NVDA", "TSLA"]
     }
-    fetch = lambda ticker="SPY", period="1y": data[ticker]
-    monkeypatch.setattr(analytics, "fetch_price_history", fetch)
-    monkeypatch.setattr(alpha_executor, "fetch_price_history", fetch)
+    return {
+        "SPY": series(spy, DAYS),
+        "DOUBLE": series(2 * spy, DAYS),
+        "BTC-USD": series(rng.normal(0, 0.03, len(CALENDAR)), CALENDAR),
+        **names,
+    }
+
+
+@pytest.fixture
+def market(monkeypatch, prices):
+    """Replace the Yahoo download with the made-up prices and count the calls."""
+    calls = []
+
+    def download(tickers, **kwargs):
+        calls.append(tickers)
+        names = [tickers] if isinstance(tickers, str) else tickers
+        known = [name for name in names if name in prices]
+        if not known:
+            return pd.DataFrame()
+        close = pd.DataFrame({name: prices[name] for name in known})
+        return pd.concat({"Close": close, "Volume": close * 0 + 1000}, axis=1)
+
+    monkeypatch.setattr(market_data.yf, "download", download)
+    monkeypatch.setattr(market_data, "_cache", {})
+    return calls

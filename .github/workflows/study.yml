@@ -1,0 +1,43 @@
+name: Study and screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r backend/requirements.txt -r research/requirements.txt playwright
+      - run: |
+          git config user.name shiinalight
+          git config user.email nooshin.pourkamali@gmail.com
+
+      - name: Run the momentum study
+        run: |
+          python research/momentum_study.py
+          git add research
+          git diff --cached --quiet || git commit -m "Add momentum study results"
+          git push
+
+      - name: Take the README screenshots
+        run: |
+          (cd backend && python -m uvicorn app.main:app --port 8000) &
+          npm --prefix frontend ci
+          npm --prefix frontend run dev &
+          curl --retry 30 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8000/ http://localhost:5173/ > /dev/null
+          python scripts/screenshots.py assets
+          git add assets
+          git diff --cached --quiet || git commit -m "Update README screenshots"
+          git push

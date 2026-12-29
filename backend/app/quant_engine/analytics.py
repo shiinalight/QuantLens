@@ -1,6 +1,14 @@
+import numpy as np
 import pandas as pd
 
-from app.quant_engine.market_data import fetch_price_history
+from app.quant_engine.config import (
+    BENCHMARK,
+    MARKET_RETURN,
+    RISK_FREE_RATE,
+    periods_per_year,
+)
+from app.quant_engine.market_data import load_prices
+from app.quant_engine.monte_carlo import build_monte_carlo_payload
 from app.quant_engine.risk_models import (
     calculate_returns,
     calculate_log_returns,
@@ -11,22 +19,6 @@ from app.quant_engine.risk_models import (
     beta,
 )
 from app.quant_engine.factor_models import capm_expected_return
-from app.quant_engine.timeframes import apply_timeframe
-
-
-BENCHMARK = "SPY"
-
-
-def _to_period(timeframe: str) -> str:
-    mapping = {
-        "1M": "1mo",
-        "3M": "3mo",
-        "6M": "6mo",
-        "1Y": "1y",
-        "3Y": "3y",
-        "5Y": "5y",
-    }
-    return mapping.get(timeframe.upper(), "1y")
 
 
 def _beta_to_benchmark(asset: pd.DataFrame, benchmark: pd.DataFrame) -> float:
@@ -39,33 +31,53 @@ def _beta_to_benchmark(asset: pd.DataFrame, benchmark: pd.DataFrame) -> float:
     )
 
 
-def build_quant_analytics_payload(ticker: str = "SPY", timeframe: str = "1Y"):
-    prices = fetch_price_history(ticker, period=_to_period(timeframe))
+def estimate_beta(ticker: str, prices: pd.DataFrame, timeframe: str) -> float:
+    if ticker == BENCHMARK:
+        return 1.0
+    return _beta_to_benchmark(prices, load_prices(BENCHMARK, timeframe))
 
-    df = pd.DataFrame(prices)
-    df = apply_timeframe(df, timeframe)
+
+def build_price_simulation(ticker: str, timeframe: str) -> dict:
+    """
+    Simulate one year ahead with geometric Brownian motion.
+
+    Volatility comes from the timeframe. The drift is the CAPM expected return,
+    because an average of past returns is too noisy to extrapolate.
+    """
+    df = load_prices(ticker, timeframe)
+    volatility = annualized_volatility(
+        calculate_returns(df["close"]), periods_per_year(ticker)
+    )
+    expected_return = capm_expected_return(
+        RISK_FREE_RATE, estimate_beta(ticker, df, timeframe), MARKET_RETURN
+    )
+    result = build_monte_carlo_payload(
+        last_price=float(df["close"].iloc[-1]),
+        mean_return=float(np.log1p(expected_return)),
+        volatility=volatility,
+        simulations=5000,
+    )
+    return {"ticker": ticker, "last_price": round(float(df["close"].iloc[-1]), 2), **result}
+
+
+def build_quant_analytics_payload(ticker: str = "SPY", timeframe: str = "1Y"):
+    df = load_prices(ticker, timeframe)
     price_series = df["close"]
 
     returns = calculate_returns(price_series)
     log_returns = calculate_log_returns(price_series)
 
     total_return = (price_series.iloc[-1] / price_series.iloc[0] - 1) * 100
-    ann_vol = annualized_volatility(returns) * 100
+    ann_vol = annualized_volatility(returns, periods_per_year(ticker)) * 100
     var_95 = historical_var(returns, 0.95) * 100
     cvar_95 = historical_cvar(returns, 0.95) * 100
     mdd = max_drawdown(price_series) * 100
 
-    risk_free_rate = 0.04
-    if ticker == BENCHMARK:
-        beta_value = 1.0
-    else:
-        benchmark = pd.DataFrame(fetch_price_history(BENCHMARK, period=_to_period(timeframe)))
-        beta_value = _beta_to_benchmark(df, benchmark)
-    market_return = 0.10
+    beta_value = estimate_beta(ticker, df, timeframe)
     capm_return = capm_expected_return(
-        risk_free_rate=risk_free_rate,
+        risk_free_rate=RISK_FREE_RATE,
         beta_value=beta_value,
-        market_return=market_return,
+        market_return=MARKET_RETURN,
     ) * 100
 
     return {
@@ -77,9 +89,9 @@ def build_quant_analytics_payload(ticker: str = "SPY", timeframe: str = "1Y"):
         "conditional_var_95": round(float(cvar_95), 2),
         "max_drawdown": round(float(mdd), 2),
         "capm_expected_return": round(float(capm_return), 2),
-        "risk_free_rate": round(risk_free_rate * 100, 2),
+        "risk_free_rate": round(RISK_FREE_RATE * 100, 2),
         "beta": round(beta_value, 2),
-        "assumed_market_return": round(market_return * 100, 2),
+        "assumed_market_return": round(MARKET_RETURN * 100, 2),
         "observations": len(returns),
         "latest_log_return": round(float(log_returns.iloc[-1] * 100), 2),
     }
