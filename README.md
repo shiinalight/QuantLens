@@ -1,10 +1,10 @@
 # QuantLens
 
-QuantLens is a quantitative finance analytics platform built with Python, FastAPI, React, and Vite for exploring market data, analyzing portfolio risk, testing trading strategies, and visualizing quantitative metrics through a modern interactive dashboard.
+QuantLens is a quantitative finance dashboard I built to learn backtesting and risk. It uses Python, FastAPI, React, and Vite to explore market data, measure portfolio risk, and test simple trading strategies.
 
-## Live Deployment
+**Live app:** [quant-lens-five.vercel.app](https://quant-lens-five.vercel.app) (the free server sleeps when idle, so the first load can take a minute or two)
 
-Open QuantLens: [https://quant-lens-five.vercel.app](https://quant-lens-five.vercel.app)
+**Study:** [Does 20-day momentum survive costs and out-of-sample testing?](./research/RESULTS.md)
 
 ## Dashboard Overview
 
@@ -24,27 +24,42 @@ Open QuantLens: [https://quant-lens-five.vercel.app](https://quant-lens-five.ver
 | ----------------------------------- |
 | ![Alpha Lab](./assets/AlphaLab.png) |
 
-# Features
+## What It Does
 
-- Quantitative market analytics
-- Portfolio performance visualization
-- Risk management metrics
-- Strategy backtesting
-- Alpha signal exploration
-- Portfolio optimization
-- CAPM factor model analytics
-- Historical Value at Risk (VaR)
-- Conditional Value at Risk (CVaR)
-- Maximum drawdown analysis
-- Python FastAPI backend
-- React + Vite frontend
-- Interactive dashboard UI
+- **Dashboard:** return, volatility, Sharpe, drawdown, historical VaR and CVaR, CAPM expected return, and a Monte Carlo price simulation
+- **Strategy Explorer and Backtests:** four rule-based strategies compared with buy and hold
+- **Alpha Lab:** test your own formula, such as `close > rolling_mean(close, 20)`
+- **Portfolio:** equal weight, inverse volatility, minimum volatility, and maximum Sharpe
+- **Market View and Daily Movers:** a watchlist of 12 US stocks
 
----
+## Strategies
 
-# Quant Finance Concepts
+| Strategy | Holds the asset while |
+| --- | --- |
+| MA Crossover | the 20-day average is above the 50-day average |
+| Mean Reversion 5D | the 5-day return is negative |
+| Momentum 20D | the 20-day return is positive |
+| Rising Volatility 20D | 20-day volatility is above its own 20-day average |
 
-## Returns
+## Backtest Assumptions
+
+- A signal at one close earns the next day's return, so no future price is used.
+- Strategies are either fully invested or in cash. There is no shorting or leverage.
+- Every trade costs 0.10% by default.
+- Cash earns 4% per year, the same risk-free rate that all Sharpe ratios use.
+- Stocks use 252 trading days per year, crypto uses 365.
+- CAPM assumes a 10% market return. Beta is measured against SPY.
+
+## Limits
+
+- One to five years of data is too short to prove that a strategy works. The dashboard is for exploring, and the study tests one idea more carefully.
+- Optimized portfolios are fitted to the same year they are measured on, so they look better than real trading would.
+- Prices come from Yahoo Finance through `yfinance` and can contain errors.
+- This is not investment advice.
+
+## Formulas
+
+### Returns
 
 Simple return:
 
@@ -58,9 +73,7 @@ Logarithmic return:
 r_t = \ln\left(\frac{P_t}{P_{t-1}}\right)
 ```
 
----
-
-## Volatility
+### Volatility
 
 Annualized volatility:
 
@@ -68,9 +81,7 @@ Annualized volatility:
 \sigma_{annual} = \sigma_{daily}\sqrt{252}
 ```
 
----
-
-## Maximum Drawdown
+### Maximum Drawdown
 
 Measures the largest peak-to-trough portfolio decline:
 
@@ -78,9 +89,7 @@ Measures the largest peak-to-trough portfolio decline:
 MDD = \min\left(\frac{P_t}{\max(P_0,\dots,P_t)} - 1\right)
 ```
 
----
-
-## Value at Risk (VaR)
+### Value at Risk (VaR)
 
 Historical Value at Risk estimates the loss threshold at a selected confidence interval.
 
@@ -93,9 +102,7 @@ Example:
 - 95% VaR = -2.5%
 - Only 5% of trading days are expected to lose more than 2.5%
 
----
-
-## Conditional Value at Risk (CVaR)
+### Conditional Value at Risk (CVaR)
 
 Expected loss beyond the VaR threshold:
 
@@ -103,9 +110,7 @@ Expected loss beyond the VaR threshold:
 CVaR_\alpha = E[R \mid R \le VaR_\alpha]
 ```
 
----
-
-## Capital Asset Pricing Model (CAPM)
+### Capital Asset Pricing Model (CAPM)
 
 Expected return according to systematic market risk:
 
@@ -115,261 +120,97 @@ E(R_i) = R_f + \beta_i(E(R_m)-R_f)
 
 Where:
 
-- \(R_f\) = risk-free rate
-- \(\beta_i\) = asset beta
-- \(E(R_m)\) = expected market return
+- $R_f$ = risk-free rate
+- $\beta_i$ = asset beta
+- $E(R_m)$ = expected market return
 
----
-
-# Project Architecture
+## Project Structure
 
 ```text
 QuantLens
-├── backend
-│   └── app
-│       ├── api
-│       │   └── routes.py
-│       │
-│       ├── quant_engine
-│       │   ├── analytics.py
-│       │   ├── backtester.py
-│       │   ├── factor_models.py
-│       │   ├── metrics.py
-│       │   ├── portfolio_optimization.py
-│       │   ├── risk_models.py
-│       │   └── strategy_engine.py
-│       │
-│       └── main.py
-│
-└── frontend
-    └── src
-        ├── components
-        ├── pages
-        ├── services
-        ├── styles.css
-        └── App.jsx
+├── backend/app
+│   ├── main.py
+│   ├── api/routes.py
+│   └── quant_engine
+│       ├── config.py                  shared assumptions
+│       ├── market_data.py             downloads, cache, timeframes
+│       ├── strategies.py              trading rules
+│       ├── backtester.py              one engine for every strategy
+│       ├── metrics.py                 performance and risk figures
+│       ├── formula_parser.py          safe parser for Alpha Lab
+│       ├── alpha_executor.py          runs Alpha Lab formulas
+│       ├── analytics.py               dashboard figures and simulation
+│       ├── risk_models.py             VaR, CVaR, beta, volatility
+│       ├── factor_models.py           CAPM and Jensen's alpha
+│       ├── monte_carlo.py             price simulation
+│       ├── portfolio_optimization.py  portfolio weights
+│       ├── portfolio.py               portfolio page
+│       ├── optimizer_service.py       maximum Sharpe card
+│       └── market_overview.py         watchlist
+├── frontend/src
+│   ├── components
+│   ├── pages
+│   └── services/api.js
+├── research                           momentum study
+└── tests
 ```
 
----
+## API
 
-# Backend
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/market/{ticker}` | prices, equity curve, drawdown, monthly returns |
+| `GET /api/analytics/{ticker}` | risk figures, beta, CAPM |
+| `GET /api/monte-carlo/{ticker}` | simulated prices in one year |
+| `GET /api/strategy/{name}/{ticker}` | backtest of `ma-crossover`, `mean-reversion`, `momentum` or `rising-volatility` |
+| `POST /api/alpha/run` | backtest of a formula |
+| `GET /api/portfolio/{method}` | `equal_weight`, `inverse_volatility`, `min_volatility` or `max_sharpe` |
+| `GET /api/portfolio/optimizer` | maximum Sharpe weights for SPY, QQQ, IWM and TLT |
+| `GET /api/market-overview` | watchlist movers |
 
-The backend is built using FastAPI and serves quantitative analytics through REST APIs.
+Ticker endpoints accept `?timeframe=` with `1M`, `3M`, `6M`, `1Y`, `3Y` or `5Y`. With the backend running, interactive docs are at `http://127.0.0.1:8000/docs`.
 
-## Quantitative Engine Modules
+## Run It Locally
 
-### Risk Models
-
-- Annualized volatility
-- Historical VaR
-- Conditional VaR
-- Maximum drawdown
-- Beta calculations
-
-### Factor Models
-
-- CAPM expected return
-- Jensen’s alpha
-- Rolling beta estimation
-
-### Portfolio Optimization
-
-- Equal-weight portfolios
-- Inverse volatility weighting
-- Portfolio volatility estimation
-
-### Strategy Engine
-
-- Momentum strategies
-- Mean reversion strategies
-- Moving average crossover signals
-- Volatility-aware strategies
-
----
-
-# Frontend
-
-The frontend is built using:
-
-- React
-- Vite
-- Modern responsive dashboard UI
-- Interactive chart visualizations
-- Real-time API-driven analytics
-
-## Dashboard Features
-
-- Equity curve visualization
-- Drawdown monitoring
-- Risk analytics cards
-- Strategy explorer
-- Market overview
-- Portfolio analytics
-- Research profile page
-
----
-
-# API Endpoints
-
-## Market Data
-
-```text
-GET /api/market/{ticker}
-```
-
-## Quant Analytics
-
-```text
-GET /api/analytics/{ticker}
-```
-
-## Portfolio Optimization
-
-```text
-GET /api/portfolio/optimize
-```
-
-## Strategy Signals
-
-```text
-GET /api/strategy/{strategy_name}
-```
-
----
-
-# Installation
-
-## Clone Repository
+Backend, with Python 3.11:
 
 ```bash
 git clone https://github.com/shiinalight/QuantLens.git
-cd QuantLens
-```
-
----
-
-# Backend Setup
-
-```bash
-cd backend
-
+cd QuantLens/backend
 python -m venv venv
-
 source venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
 pip install -r requirements.txt
-```
-
-Run backend:
-
-```bash
 uvicorn app.main:app --reload
 ```
 
-Backend runs on:
-
-```text
-http://127.0.0.1:8000
-```
-
----
-
-# Frontend Setup
+Frontend, in a second terminal:
 
 ```bash
-cd frontend
+cd QuantLens/frontend
 npm install
-```
-
-Create:
-
-```text
-frontend/.env.local
-```
-
-Add:
-
-```env
-VITE_API_BASE_URL=http://127.0.0.1:8000
-```
-
-Run frontend:
-
-```bash
 npm run dev
 ```
 
-Frontend runs on:
+Then open `http://localhost:5173`. The frontend reads the backend address from `frontend/.env.local`.
 
-```text
-http://localhost:5173
+Tests and study, from the `QuantLens` folder with the backend environment active:
+
+```bash
+python -m pytest tests
+pip install -r research/requirements.txt
+python research/momentum_study.py
 ```
 
----
+## Next Steps
 
-# Future Improvements
-
-- Monte Carlo simulations
+- Walk-forward testing in the dashboard
+- Fama-French factor regression
 - Black-Scholes option pricing
-- Fama-French factor models
-- Machine learning alpha models
-- Reinforcement learning trading agents
-- Multi-asset portfolio optimization
-- Live market data streaming
-- User authentication
-- Persistent portfolio storage
 
----
+## License
 
-# Tech Stack
+[MIT](./LICENSE)
 
-## Frontend
-
-- React
-- Vite
-- JavaScript
-- CSS
-- Recharts
-- Lucide React
-
-## Backend
-
-- Python 3.11
-- FastAPI
-- Uvicorn
-- Pandas
-- NumPy
-- yfinance
-
-## Quantitative Finance
-
-- Portfolio analytics
-- Risk modeling
-- CAPM factor modeling
-- Strategy backtesting
-- Value at Risk / Conditional VaR
-- Drawdown and volatility analysis
-
-## Deployment
-
-- Vercel for frontend hosting
-- Render for FastAPI backend hosting
-- GitHub for version control and deployment workflow
-
----
-
-# License
-
-MIT License
-
----
-
-# Author
+## Author
 
 Built by Nooshin Pourkamali.
-
-QuantLens is designed as a research-focused quantitative finance platform combining financial mathematics, portfolio analytics, and modern full-stack engineering.
