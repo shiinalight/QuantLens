@@ -2,9 +2,6 @@ name: Study and screenshots
 
 on:
   workflow_dispatch:
-  push:
-    branches: [research-upgrade]
-    paths: [.github/workflows/study.yml]
 
 permissions:
   contents: write
