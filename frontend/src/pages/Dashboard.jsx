@@ -116,8 +116,8 @@ export default function Dashboard({ data, timeframe }) {
               <b>{data.analytics ? `${data.analytics.risk_free_rate}%` : 'Loading...'}</b>
             </div>
             <div>
-              <span>Assumed Beta</span>
-              <b>{data.analytics ? data.analytics.assumed_beta : 'Loading...'}</b>
+              <span>Beta vs SPY</span>
+              <b>{data.analytics ? data.analytics.beta : 'Loading...'}</b>
             </div>
             <div>
               <span>Market Return Assumption</span>

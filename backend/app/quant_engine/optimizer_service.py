@@ -1,35 +1,27 @@
-import numpy as np
-import pandas as pd
+import yfinance as yf
 
-from app.quant_engine.portfolio_optimization import (
-    optimize_max_sharpe,
-)
+from app.quant_engine.portfolio_optimization import TRADING_DAYS, optimize_max_sharpe
+
+ASSETS = ["SPY", "QQQ", "IWM", "TLT"]
+RISK_FREE_RATE = 0.04
 
 
-def build_demo_optimizer():
+def build_max_sharpe_portfolio(period: str = "1y") -> dict:
     """
-    Demo expected returns and covariance matrix.
+    Maximum Sharpe weights from historical returns.
+
+    In-sample: the weights are fitted to the same period they are measured on,
+    so the Sharpe ratio describes the past and is not a forecast.
     """
+    prices = yf.download(ASSETS, period=period, auto_adjust=True, progress=False)["Close"]
+    returns = prices[ASSETS].pct_change(fill_method=None).dropna()
 
-    assets = ["SPY", "QQQ", "IWM", "TLT"]
+    if len(returns) < 2:
+        raise ValueError("Not enough price data for the optimizer")
 
-    expected_returns = pd.Series(
-        [0.12, 0.15, 0.10, 0.05],
-        index=assets,
+    result = optimize_max_sharpe(
+        returns.mean() * TRADING_DAYS,
+        returns.cov() * TRADING_DAYS,
+        RISK_FREE_RATE,
     )
-
-    covariance_matrix = pd.DataFrame(
-        [
-            [0.040, 0.028, 0.025, 0.010],
-            [0.028, 0.050, 0.030, 0.008],
-            [0.025, 0.030, 0.060, 0.012],
-            [0.010, 0.008, 0.012, 0.020],
-        ],
-        index=assets,
-        columns=assets,
-    )
-
-    return optimize_max_sharpe(
-        expected_returns,
-        covariance_matrix,
-    )
+    return {**result, "risk_free_rate": RISK_FREE_RATE * 100, "period": period}

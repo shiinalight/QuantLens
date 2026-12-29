@@ -100,7 +100,7 @@ export default function AlphaLab({ data }) {
               <b>{activeAlpha ? fmt(activeAlpha.benchmark_return, '%') : 'Loading...'}</b>
             </div>
             <div>
-              <span>Alpha</span>
+              <span>Excess Return</span>
               <b className={activeAlpha?.excess_return >= 0 ? 'good' : 'bad'}>
                 {activeAlpha ? fmt(activeAlpha.excess_return, '%') : 'Loading...'}
               </b>

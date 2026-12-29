@@ -5,6 +5,8 @@ import Card from '../components/Card';
 import { fmt } from '../utils/format';
 
 export default function Portfolio({ portfolio, method, setMethod, optimizer }) {
+  const optimizerFallback = optimizer === null ? 'Unavailable' : 'Loading...';
+
   if (!portfolio) {
     return (
       <main className="page">
@@ -20,18 +22,21 @@ export default function Portfolio({ portfolio, method, setMethod, optimizer }) {
       <p>Equal-weight multi-asset portfolio analytics</p>
 
       <Card title="Maximum Sharpe Portfolio">
+        <p className="muted">
+          Fitted to the past year of returns (4% risk-free rate), so it describes the past, not a forecast.
+        </p>
         <div className="summary">
           <div>
             <span>Expected Return</span>
-            <b>{optimizer ? `${optimizer.expected_return}%` : 'Loading...'}</b>
+            <b>{optimizer ? `${optimizer.expected_return}%` : optimizerFallback}</b>
           </div>
           <div>
             <span>Volatility</span>
-            <b>{optimizer ? `${optimizer.volatility}%` : 'Loading...'}</b>
+            <b>{optimizer ? `${optimizer.volatility}%` : optimizerFallback}</b>
           </div>
           <div>
             <span>Sharpe Ratio</span>
-            <b className="good">{optimizer ? optimizer.sharpe_ratio : 'Loading...'}</b>
+            <b className="good">{optimizer ? optimizer.sharpe_ratio : optimizerFallback}</b>
           </div>
         </div>
         <div className="weights-grid">

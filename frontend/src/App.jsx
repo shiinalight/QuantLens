@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BarChart3, Brain, FlaskConical, Home, LineChart, Newspaper, Settings, Wallet } from 'lucide-react';
 import Card from './components/Card';
 import Topbar from './components/Topbar';
+import LoadStatus from './components/LoadStatus';
 import Dashboard from './pages/Dashboard';
 import StrategyExplorer from './pages/StrategyExplorer';
 import AlphaLab from './pages/AlphaLab';
@@ -48,7 +49,15 @@ function App(){
     transactionCost: 0.001,
   });
 
+  const [optimizer, setOptimizer] = useState(undefined);
+  const [loadStatus, setLoadStatus] = useState('loading');
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
+    // Ignore answers that arrive after the user picked another ticker or timeframe.
+    let current = true;
+    setLoadStatus('loading');
+
     Promise.all([
       getDemo(),
       getMarket(ticker, timeframe),
@@ -61,9 +70,10 @@ function App(){
       getStrategy('mean-reversion', ticker, timeframe),
       getStrategy('momentum', ticker, timeframe),
       getStrategy('volatility-breakout', ticker, timeframe),
-      getPortfolioOptimizer(),
     ])
-      .then(([demoData, marketData, analyticsData, maStrategy, mrStrategy, momentumStrategy, volStrategy, optimizerData]) => {
+      .then(([demoData, marketData, analyticsData, maStrategy, mrStrategy, momentumStrategy, volStrategy]) => {
+        if (!current) return;
+        setLoadStatus('ready');
         setData({
           ...demoData,
           equity: marketData.equity,
@@ -71,7 +81,6 @@ function App(){
           monthly: marketData.monthly,
           market: marketData,
           analytics: analyticsData,
-          optimizer: optimizerData,
           liveStrategy: maStrategy,
           strategies: [
             {
@@ -149,16 +158,33 @@ function App(){
           ],
         });
       })
-      .catch((error) => console.error('Failed to fetch data:', error));
+      .catch((error) => {
+        console.error('Failed to fetch data:', error);
+        if (current) setLoadStatus('failed');
+      });
 
     getMarketOverview()
-      .then(setMarketOverview)
+      .then((result) => current && setMarketOverview(result))
       .catch((error) => console.error('Failed to fetch market overview:', error));
 
     getOptimizedPortfolio(portfolioMethod)
-      .then(setPortfolioData)
+      .then((result) => current && setPortfolioData(result))
       .catch((error) => console.error('Failed to fetch portfolio:', error));
-  }, [ticker, timeframe, portfolioMethod, strategyParams]);
+
+    return () => { current = false; };
+  }, [ticker, timeframe, portfolioMethod, strategyParams, reloadKey]);
+
+  useEffect(() => {
+    let current = true;
+    setOptimizer(undefined);
+    getPortfolioOptimizer()
+      .then((result) => current && setOptimizer(result))
+      .catch((error) => {
+        console.error('Failed to fetch optimizer:', error);
+        if (current) setOptimizer(null);
+      });
+    return () => { current = false; };
+  }, [reloadKey]);
 
   const strategies=data.strategies||[];
 
@@ -167,16 +193,17 @@ function App(){
       <Sidebar page={page} setPage={setPage}/>
       <div className="content">
         <Topbar ticker={ticker} setTicker={setTicker} timeframe={timeframe} setTimeframe={setTimeframe} page={page} setPage={setPage}/>
+        <LoadStatus status={loadStatus} onRetry={() => setReloadKey((key) => key + 1)}/>
         {page==='Dashboard'&&<Dashboard data={data} timeframe={timeframe}/>} 
         {page==='Strategy Explorer'&&<StrategyExplorer strategies={strategies} strategyParams={strategyParams} setStrategyParams={setStrategyParams}/>} 
         {page==='Alpha Lab'&&<AlphaLab data={data}/>} 
         {page==='Market View'&&<MarketView data={marketOverview}/>} 
         {page==='Backtests'&&<Backtests strategies={strategies} timeframe={timeframe}/>}
 
-          {page==='Portfolio'&&<Portfolio portfolio={portfolioData} method={portfolioMethod} setMethod={setPortfolioMethod} optimizer={data.optimizer} timeframe={timeframe}/>} 
+          {page==='Portfolio'&&<Portfolio portfolio={portfolioData} method={portfolioMethod} setMethod={setPortfolioMethod} optimizer={optimizer} timeframe={timeframe}/>} 
         {page==='News & Sentiment'&&<NewsSentiment marketOverview={marketOverview}/>}
         {page==='Settings'&&<SettingsPage ticker={ticker}/>} 
-        {page==='Profile'&&<Profile/>}
+        {page==='Profile'&&<Profile data={data} strategies={strategies}/>}
       </div>
     </div>
   )

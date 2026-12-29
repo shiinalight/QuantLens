@@ -13,7 +13,7 @@ def calculate_metrics(strategy_returns, benchmark_returns=None, equity=None):
     if equity is None:
         equity = (1 + strategy_returns).cumprod() * 100
     else:
-        equity = pd.Series(equity).fillna(method="ffill")
+        equity = pd.Series(equity).ffill()
 
     rolling_max = equity.cummax()
     drawdown = (equity / rolling_max - 1) * 100
@@ -32,7 +32,7 @@ def calculate_metrics(strategy_returns, benchmark_returns=None, equity=None):
 
     sortino = (
         strategy_returns.mean() / downside_returns.std() * np.sqrt(252)
-        if downside_returns.std() != 0
+        if downside_returns.std() > 0
         else 0
     )
 

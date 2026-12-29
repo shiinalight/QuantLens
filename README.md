@@ -12,9 +12,9 @@ Open QuantLens: [https://quant-lens-five.vercel.app](https://quant-lens-five.ver
 
 ## Product Gallery
 
-| Quantitative Research Workspace                                                      | Strategy Explorer                                      |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------ |
-| ![Quantitative Research Workspace](./assets/Quantitative%20Research%20Workspace.png) | ![Strategy Explorer](./assets/Strategy%20Explorer.png) |
+| Strategy Explorer                                      |
+| ------------------------------------------------------ |
+| ![Strategy Explorer](./assets/Strategy%20Explorer.png) |
 
 | Market View                              | Portfolio                            |
 | ---------------------------------------- | ------------------------------------ |
