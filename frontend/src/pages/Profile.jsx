@@ -1,31 +1,6 @@
+import React from 'react';
 import Card from '../components/Card';
-
-const strategyLeaderboard = [
-  {
-    name: 'Momentum Rotation',
-    return: '18.4%',
-    sharpe: '1.42',
-    winRate: '63%',
-  },
-  {
-    name: 'Mean Reversion',
-    return: '11.2%',
-    sharpe: '0.96',
-    winRate: '58%',
-  },
-  {
-    name: 'Volatility Targeting',
-    return: '14.7%',
-    sharpe: '1.31',
-    winRate: '61%',
-  },
-  {
-    name: 'Moving Average Crossover',
-    return: '9.5%',
-    sharpe: '0.81',
-    winRate: '54%',
-  },
-];
+import { fmt } from '../utils/format';
 
 const activities = [
   'Added CAPM factor model analytics',
@@ -35,7 +10,10 @@ const activities = [
   'Connected FastAPI analytics backend',
 ];
 
-export default function Profile() {
+export default function Profile({ data, strategies }) {
+  const { market, analytics } = data;
+  const show = (source, format) => (source ? format(source) : 'Loading...');
+
   return (
     <div className="page">
       <div className="page-header">
@@ -57,11 +35,6 @@ export default function Profile() {
       <div className="grid two">
         <Card title="Research Identity">
           <div className="summary">
-            <div>
-              <span>Role</span>
-              <b>Quant Researcher</b>
-            </div>
-
             <div>
               <span>Primary Focus</span>
               <b>Portfolio Optimization</b>
@@ -92,59 +65,54 @@ export default function Profile() {
         <Card title="Quant Metrics Snapshot">
           <div className="summary">
             <div>
-              <span>Sharpe Ratio</span>
-              <b className="good">1.42</b>
+              <span>Ticker</span>
+              <b>{show(market, (m) => m.ticker)}</b>
             </div>
-
+            <div>
+              <span>Sharpe Ratio</span>
+              <b>{show(market, (m) => m.sharpe_ratio.toFixed(2))}</b>
+            </div>
             <div>
               <span>Annual Volatility</span>
-              <b>14.7%</b>
+              <b>{show(market, (m) => `${m.volatility}%`)}</b>
             </div>
-
             <div>
-              <span>Portfolio Beta</span>
-              <b>0.94</b>
+              <span>Beta vs SPY</span>
+              <b>{show(analytics, (a) => a.beta?.toFixed(2))}</b>
             </div>
-
             <div>
               <span>Maximum Drawdown</span>
-              <b className="bad">-11.2%</b>
+              <b className="bad">{show(market, (m) => fmt(m.max_drawdown, '%'))}</b>
             </div>
-
             <div>
-              <span>Historical VaR</span>
-              <b className="bad">-2.4%</b>
-            </div>
-
-            <div>
-              <span>CAGR</span>
-              <b className="good">16.1%</b>
+              <span>Historical VaR 95%</span>
+              <b className="bad">{show(analytics, (a) => fmt(a.value_at_risk_95, '%'))}</b>
             </div>
           </div>
         </Card>
       </div>
 
       <div className="grid two">
-        <Card title="Strategy Performance">
+        <Card title="Strategy Backtests, Past Year">
           <div className="strategy-table">
             <div className="strategy-header">
               <span>Strategy</span>
               <span>Return</span>
               <span>Sharpe</span>
-              <span>Win Rate</span>
+              <span>Drawdown</span>
             </div>
 
-            {strategyLeaderboard.map((strategy) => (
+            {strategies.map((strategy) => (
               <div
                 key={strategy.name}
                 className="strategy-row"
               >
                 <span>{strategy.name}</span>
-                <span className="good">
-                  {strategy.return}
+                <span className={strategy.return >= 0 ? 'good' : 'bad'}>
+                  {fmt(strategy.return, '%')}
                 </span>
-                <span>{strategy.sharpe}</span>
-                <span>{strategy.winRate}</span>
+                <span>{strategy.sharpe.toFixed(2)}</span>
+                <span className="bad">{fmt(strategy.drawdown, '%')}</span>
               </div>
             ))}
           </div>

@@ -203,7 +203,7 @@ function App(){
           {page==='Portfolio'&&<Portfolio portfolio={portfolioData} method={portfolioMethod} setMethod={setPortfolioMethod} optimizer={optimizer} timeframe={timeframe}/>} 
         {page==='News & Sentiment'&&<NewsSentiment marketOverview={marketOverview}/>}
         {page==='Settings'&&<SettingsPage ticker={ticker}/>} 
-        {page==='Profile'&&<Profile/>}
+        {page==='Profile'&&<Profile data={data} strategies={strategies}/>}
       </div>
     </div>
   )
