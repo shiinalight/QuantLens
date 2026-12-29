@@ -1,79 +1,73 @@
 import numpy as np
 import pandas as pd
 
+from app.quant_engine.config import RISK_FREE_RATE, TRADING_DAYS
+from app.quant_engine.factor_models import calculate_alpha, capm_expected_return
 
-def calculate_metrics(strategy_returns, benchmark_returns=None, equity=None):
-    strategy_returns = pd.Series(strategy_returns).fillna(0)
+# Standard deviations below this are rounding noise from constant returns.
+TINY = 1e-12
 
+
+def sharpe_ratio(returns: pd.Series, periods: int = TRADING_DAYS) -> float:
+    """Annualized return above the risk-free rate per unit of volatility."""
+    excess = returns - RISK_FREE_RATE / periods
+    deviation = excess.std()
+    return float(excess.mean() / deviation * np.sqrt(periods)) if deviation > TINY else 0.0
+
+
+def sortino_ratio(returns: pd.Series, periods: int = TRADING_DAYS) -> float:
+    """Like Sharpe, but only returns below the risk-free rate count as risk."""
+    excess = returns - RISK_FREE_RATE / periods
+    if excess.std() <= TINY:
+        return 0.0
+    downside = np.sqrt((excess.clip(upper=0) ** 2).mean())
+    return float(excess.mean() / downside * np.sqrt(periods)) if downside > TINY else 0.0
+
+
+def calculate_metrics(
+    strategy_returns, benchmark_returns=None, periods: int = TRADING_DAYS
+) -> dict:
+    """Performance and risk figures from daily returns. Percentages are in %."""
+    returns = pd.Series(strategy_returns, dtype=float).reset_index(drop=True)
     if benchmark_returns is None:
-        benchmark_returns = pd.Series([0] * len(strategy_returns))
+        benchmark = pd.Series(0.0, index=returns.index)
     else:
-        benchmark_returns = pd.Series(benchmark_returns).fillna(0)
+        benchmark = pd.Series(benchmark_returns, dtype=float).reset_index(drop=True)
 
-    if equity is None:
-        equity = (1 + strategy_returns).cumprod() * 100
-    else:
-        equity = pd.Series(equity).ffill()
+    # Start at 1 so that a loss on the first day counts as a drawdown.
+    equity = pd.concat([pd.Series([1.0]), (1 + returns).cumprod()])
+    max_drawdown = (equity / equity.cummax() - 1).min()
+    total_return = equity.iloc[-1] - 1
+    cagr = equity.iloc[-1] ** (periods / len(returns)) - 1
 
-    rolling_max = equity.cummax()
-    drawdown = (equity / rolling_max - 1) * 100
+    active = returns - benchmark
+    tracking_error = active.std()
 
-    total_return = equity.iloc[-1] - 100
-    volatility = strategy_returns.std() * np.sqrt(252) * 100
-
-    sharpe = (
-        strategy_returns.mean() / strategy_returns.std() * np.sqrt(252)
-        if strategy_returns.std() != 0
-        else 0
+    variance = benchmark.var()
+    beta = returns.cov(benchmark) / variance if variance > TINY else 0.0
+    jensens_alpha = calculate_alpha(
+        returns.mean() * periods,
+        capm_expected_return(RISK_FREE_RATE, beta, benchmark.mean() * periods),
     )
 
-    downside_returns = strategy_returns[strategy_returns < 0]
-    downside_volatility = downside_returns.std() * np.sqrt(252)
+    var_95 = np.percentile(returns, 5)
+    cvar_95 = returns[returns <= var_95].mean()
 
-    sortino = (
-        strategy_returns.mean() / downside_returns.std() * np.sqrt(252)
-        if downside_returns.std() > 0
-        else 0
-    )
-
-    max_drawdown = drawdown.min()
-    cagr = ((equity.iloc[-1] / equity.iloc[0]) ** (252 / len(equity)) - 1) * 100
-
-    calmar = (
-        cagr / abs(max_drawdown)
-        if max_drawdown != 0
-        else 0
-    )
-
-    active_returns = strategy_returns - benchmark_returns
-    tracking_error = active_returns.std() * np.sqrt(252) * 100
-
-    information_ratio = (
-        active_returns.mean() / active_returns.std() * np.sqrt(252)
-        if active_returns.std() != 0
-        else 0
-    )
-
-    beta = (
-        strategy_returns.cov(benchmark_returns) / benchmark_returns.var()
-        if benchmark_returns.var() != 0
-        else 0
-    )
-
-    var_95 = np.percentile(strategy_returns, 5) * 100
-    cvar_95 = strategy_returns[strategy_returns <= np.percentile(strategy_returns, 5)].mean() * 100
-
-    return {
-        "total_return": round(float(total_return), 2),
-        "volatility": round(float(volatility), 2),
-        "sharpe_ratio": round(float(sharpe), 2),
-        "sortino_ratio": round(float(sortino), 2),
-        "max_drawdown": round(float(max_drawdown), 2),
-        "cagr": round(float(cagr), 2),
-        "calmar_ratio": round(float(calmar), 2),
-        "tracking_error": round(float(tracking_error), 2),
-        "information_ratio": round(float(information_ratio), 2),
-        "beta": round(float(beta), 2),
-        "var_95": round(float(var_95), 2),
-        "cvar_95": round(float(cvar_95), 2),
+    figures = {
+        "total_return": total_return * 100,
+        "volatility": returns.std() * np.sqrt(periods) * 100,
+        "sharpe_ratio": sharpe_ratio(returns, periods),
+        "sortino_ratio": sortino_ratio(returns, periods),
+        "max_drawdown": max_drawdown * 100,
+        "cagr": cagr * 100,
+        "calmar_ratio": cagr / abs(max_drawdown) if max_drawdown < 0 else 0,
+        "tracking_error": tracking_error * np.sqrt(periods) * 100,
+        "information_ratio": (
+            active.mean() / tracking_error * np.sqrt(periods) if tracking_error > TINY else 0
+        ),
+        "beta": beta,
+        "jensens_alpha": jensens_alpha * 100,
+        "var_95": var_95 * 100,
+        "cvar_95": cvar_95 * 100,
     }
+    return {name: round(float(value), 2) for name, value in figures.items()}

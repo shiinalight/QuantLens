@@ -16,6 +16,7 @@ export default function Backtests({ strategies }) {
               <th>Category</th>
               <th>Return</th>
               <th>Excess Return</th>
+              <th>Jensen's Alpha</th>
               <th>Sharpe</th>
               <th>Sortino</th>
               <th>Info Ratio</th>
@@ -33,6 +34,7 @@ export default function Backtests({ strategies }) {
                 <td>{s.category}</td>
                 <td className={s.return >= 0 ? 'good' : 'bad'}>{fmt(s.return, '%')}</td>
                 <td className={s.alpha >= 0 ? 'good' : 'bad'}>{fmt(s.alpha, '%')}</td>
+                <td>{fmt(s.jensensAlpha, '%')}</td>
                 <td>{s.sharpe.toFixed(2)}</td>
                 <td>{s.sortino?.toFixed(2)}</td>
                 <td>{s.infoRatio?.toFixed(2)}</td>

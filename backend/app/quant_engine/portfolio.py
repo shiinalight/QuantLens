@@ -101,7 +101,6 @@ def build_optimized_portfolio(method="equal_weight", tickers=None):
     metrics = calculate_metrics(
         strategy_returns=portfolio_returns,
         benchmark_returns=benchmark_returns,
-        equity=equity,
     )
 
     return {

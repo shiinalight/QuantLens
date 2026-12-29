@@ -6,6 +6,7 @@ import pandas as pd
 import yfinance as yf
 
 from app.quant_engine.config import periods_per_year
+from app.quant_engine.metrics import sharpe_ratio
 
 CACHE_SECONDS = 600
 
@@ -108,20 +109,13 @@ def build_market_payload(ticker: str = "SPY", timeframe: str = "1Y"):
         (1 + df["returns"].fillna(0)).groupby(df["month"], sort=False).prod() - 1
     ) * 100
 
-    daily_volatility = df["returns"].std()
-    sharpe_ratio = (
-        df["returns"].mean() / daily_volatility * np.sqrt(annual)
-        if daily_volatility > 0
-        else 0
-    )
-
     return {
         "ticker": ticker,
         "timeframe": timeframe.upper(),
         "price": round(float(df["close"].iloc[-1]), 2),
         "total_return": round(float(df["equity"].iloc[-1] - 100), 2),
-        "volatility": round(float(daily_volatility * np.sqrt(annual) * 100), 2),
-        "sharpe_ratio": round(float(sharpe_ratio), 2),
+        "volatility": round(float(df["returns"].std() * np.sqrt(annual) * 100), 2),
+        "sharpe_ratio": round(sharpe_ratio(df["returns"].dropna(), annual), 2),
         "max_drawdown": round(float(df["drawdown"].min()), 2),
         "monthly": [
             {"month": month, "return": round(float(value), 2)}

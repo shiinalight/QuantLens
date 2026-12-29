@@ -40,7 +40,6 @@ def run_alpha_formula(
     metrics = calculate_metrics(
         strategy_returns=df["strategy_returns"],
         benchmark_returns=df["returns"],
-        equity=df["equity"],
     )
 
     return {

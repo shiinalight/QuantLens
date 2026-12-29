@@ -106,6 +106,10 @@ export default function AlphaLab({ data }) {
               </b>
             </div>
             <div>
+              <span>Jensen's Alpha (yearly)</span>
+              <b>{activeAlpha ? fmt(activeAlpha.jensens_alpha, '%') : 'Loading...'}</b>
+            </div>
+            <div>
               <span>Sortino Ratio</span>
               <b>{activeAlpha ? activeAlpha.sortino_ratio?.toFixed(2) : 'Loading...'}</b>
             </div>

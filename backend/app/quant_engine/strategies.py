@@ -29,7 +29,6 @@ def moving_average_crossover(
     metrics = calculate_metrics(
         strategy_returns=df["strategy_returns"],
         benchmark_returns=df["returns"],
-        equity=df["equity"],
     )
 
     df["rolling_max"] = df["equity"].cummax()
@@ -89,7 +88,6 @@ def mean_reversion(ticker: str = "SPY", lookback: int = 5):
     metrics = calculate_metrics(
         strategy_returns=df["strategy_returns"],
         benchmark_returns=df["returns"],
-        equity=df["equity"],
     )
     df["rolling_max"] = df["equity"].cummax()
     df["drawdown"] = (df["equity"] / df["rolling_max"] - 1) * 100
@@ -146,7 +144,6 @@ def momentum(ticker: str = "SPY", lookback: int = 20):
     metrics = calculate_metrics(
         strategy_returns=df["strategy_returns"],
         benchmark_returns=df["returns"],
-        equity=df["equity"],
     )
     df["rolling_max"] = df["equity"].cummax()
     df["drawdown"] = (df["equity"] / df["rolling_max"] - 1) * 100
@@ -202,7 +199,6 @@ def volatility_breakout(ticker: str = "SPY", lookback: int = 20):
     metrics = calculate_metrics(
         strategy_returns=df["strategy_returns"],
         benchmark_returns=df["returns"],
-        equity=df["equity"],
     )
     df["rolling_max"] = df["equity"].cummax()
     df["drawdown"] = (df["equity"] / df["rolling_max"] - 1) * 100
