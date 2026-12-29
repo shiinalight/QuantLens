@@ -6,7 +6,7 @@ export default function Backtests({ strategies }) {
   return (
     <main className="page">
       <h1>Backtests</h1>
-      <p>Real strategy backtest comparison with transaction costs and benchmark alpha</p>
+      <p>Real strategy backtest comparison with transaction costs and excess return vs benchmark</p>
 
       <Card title="Backtest Results">
         <table>
@@ -15,7 +15,7 @@ export default function Backtests({ strategies }) {
               <th>Strategy</th>
               <th>Category</th>
               <th>Return</th>
-              <th>Alpha</th>
+              <th>Excess Return</th>
               <th>Sharpe</th>
               <th>Sortino</th>
               <th>Info Ratio</th>

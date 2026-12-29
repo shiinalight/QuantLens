@@ -52,7 +52,7 @@ export default function StrategyExplorer({ strategies, strategyParams, setStrate
             <div className="triple">
               <Metric label="Return" value={fmt(s.return, '%')} tone={s.return >= 0 ? 'good' : 'bad'} />
               <Metric
-                label="Alpha"
+                label="Excess Return"
                 value={fmt(s.alpha, '%')}
                 tone={s.alpha >= 0 ? 'good' : 'bad'}
               />
