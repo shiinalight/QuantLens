@@ -5,7 +5,7 @@ from app.quant_engine.formula_parser import FormulaError
 from app.quant_engine.market_data import build_market_payload
 from app.quant_engine.strategies import RULES, run_moving_average, run_strategy
 from app.quant_engine.market_overview import build_market_overview
-from app.quant_engine.portfolio import build_optimized_portfolio
+from app.quant_engine.portfolio import METHODS, build_optimized_portfolio
 from app.quant_engine.analytics import build_quant_analytics_payload
 from app.quant_engine.optimizer_service import (
     build_max_sharpe_portfolio,
@@ -77,10 +77,9 @@ def portfolio_optimizer():
 
 @router.get("/portfolio/{method}")
 def optimized_portfolio(method: str):
-    valid_methods = {"equal_weight", "min_volatility", "max_sharpe", "risk_parity"}
-    if method not in valid_methods:
+    if method not in METHODS:
         raise HTTPException(
             status_code=400,
-            detail=f"Unknown portfolio method '{method}'. Valid options: {sorted(valid_methods)}",
+            detail=f"Unknown portfolio method '{method}'. Valid options: {sorted(METHODS)}",
         )
     return build_optimized_portfolio(method)
