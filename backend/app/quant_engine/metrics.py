@@ -32,7 +32,7 @@ def calculate_metrics(strategy_returns, benchmark_returns=None, equity=None):
 
     sortino = (
         strategy_returns.mean() / downside_returns.std() * np.sqrt(252)
-        if downside_returns.std() != 0
+        if downside_returns.std() > 0
         else 0
     )
 
