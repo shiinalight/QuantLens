@@ -69,7 +69,7 @@ export default function StrategyExplorer({ strategies, strategyParams, setStrate
             {strategies.map((s) => (
               <tr key={s.name}>
                 <td>{s.name}</td>
-                <td className="good">{fmt(s.return, '%')}</td>
+                <td className={s.return >= 0 ? "good" : "bad"}>{fmt(s.return, '%')}</td>
                 <td>{s.sharpe.toFixed(2)}</td>
                 <td className="bad">{fmt(s.drawdown, '%')}</td>
                 <td>{s.turnover.toFixed(1)}%</td>
