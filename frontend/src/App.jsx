@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BarChart3, Brain, FlaskConical, Home, LineChart, Newspaper, Settings, Wallet } from 'lucide-react';
 import Card from './components/Card';
 import Topbar from './components/Topbar';
+import LoadStatus from './components/LoadStatus';
 import Dashboard from './pages/Dashboard';
 import StrategyExplorer from './pages/StrategyExplorer';
 import AlphaLab from './pages/AlphaLab';
@@ -42,14 +43,21 @@ function App(){
   const [marketOverview, setMarketOverview] = useState({ heatmap: [], volume_spikes: [] });
   const [portfolioData, setPortfolioData] = useState(null);
   const [portfolioMethod, setPortfolioMethod] = useState('equal_weight');
-  const [optimizer, setOptimizer] = useState(undefined);
   const [strategyParams, setStrategyParams] = useState({
     shortWindow: 20,
     longWindow: 50,
     transactionCost: 0.001,
   });
 
+  const [optimizer, setOptimizer] = useState(undefined);
+  const [loadStatus, setLoadStatus] = useState('loading');
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
+    // Ignore answers that arrive after the user picked another ticker or timeframe.
+    let current = true;
+    setLoadStatus('loading');
+
     Promise.all([
       getDemo(),
       getMarket(ticker, timeframe),
@@ -64,6 +72,8 @@ function App(){
       getStrategy('volatility-breakout', ticker, timeframe),
     ])
       .then(([demoData, marketData, analyticsData, maStrategy, mrStrategy, momentumStrategy, volStrategy]) => {
+        if (!current) return;
+        setLoadStatus('ready');
         setData({
           ...demoData,
           equity: marketData.equity,
@@ -148,16 +158,21 @@ function App(){
           ],
         });
       })
-      .catch((error) => console.error('Failed to fetch data:', error));
+      .catch((error) => {
+        console.error('Failed to fetch data:', error);
+        if (current) setLoadStatus('failed');
+      });
 
     getMarketOverview()
-      .then(setMarketOverview)
+      .then((result) => current && setMarketOverview(result))
       .catch((error) => console.error('Failed to fetch market overview:', error));
 
     getOptimizedPortfolio(portfolioMethod)
-      .then(setPortfolioData)
+      .then((result) => current && setPortfolioData(result))
       .catch((error) => console.error('Failed to fetch portfolio:', error));
-  }, [ticker, timeframe, portfolioMethod, strategyParams]);
+
+    return () => { current = false; };
+  }, [ticker, timeframe, portfolioMethod, strategyParams, reloadKey]);
 
   useEffect(() => {
     let current = true;
@@ -169,7 +184,7 @@ function App(){
         if (current) setOptimizer(null);
       });
     return () => { current = false; };
-  }, []);
+  }, [reloadKey]);
 
   const strategies=data.strategies||[];
 
@@ -178,6 +193,7 @@ function App(){
       <Sidebar page={page} setPage={setPage}/>
       <div className="content">
         <Topbar ticker={ticker} setTicker={setTicker} timeframe={timeframe} setTimeframe={setTimeframe} page={page} setPage={setPage}/>
+        <LoadStatus status={loadStatus} onRetry={() => setReloadKey((key) => key + 1)}/>
         {page==='Dashboard'&&<Dashboard data={data} timeframe={timeframe}/>} 
         {page==='Strategy Explorer'&&<StrategyExplorer strategies={strategies} strategyParams={strategyParams} setStrategyParams={setStrategyParams}/>} 
         {page==='Alpha Lab'&&<AlphaLab data={data}/>} 

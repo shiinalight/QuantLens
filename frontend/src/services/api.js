@@ -4,14 +4,30 @@ const API_BASE_URL =
     ? ''
     : RAW_API_BASE_URL.replace(/\/$/, '');
 
+// The free backend host sleeps when idle and needs time to wake up, so failed
+// GET requests are retried with growing pauses. 4xx errors are not retried.
+const RETRY_DELAYS_MS = [2000, 5000, 10000, 15000, 20000];
+const REQUEST_TIMEOUT_MS = 60000;
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function fetchJson(path) {
-  const response = await fetch(`${API_BASE_URL}${path}`);
+  for (let attempt = 0; ; attempt += 1) {
+    let error;
+    try {
+      const response = await fetch(`${API_BASE_URL}${path}`, {
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (response.ok) return await response.json();
+      error = new Error(`API request failed: ${response.status}`);
+      error.permanent = response.status >= 400 && response.status < 500;
+    } catch (networkError) {
+      error = networkError;
+    }
 
-  if (!response.ok) {
-    throw new Error(`API request failed: ${response.status}`);
+    if (error.permanent || attempt >= RETRY_DELAYS_MS.length) throw error;
+    await wait(RETRY_DELAYS_MS[attempt]);
   }
-
-  return response.json();
 }
 
 export function getDemo() {
