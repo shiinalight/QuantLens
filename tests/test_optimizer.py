@@ -4,7 +4,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.quant_engine import optimizer_service
 from app.quant_engine.portfolio_optimization import optimize_max_sharpe
 
 client = TestClient(app)
@@ -32,15 +31,7 @@ def test_max_sharpe_beats_random_portfolios():
     assert result["sharpe_ratio"] >= round(best_random, 2)
 
 
-def test_optimizer_endpoint_uses_market_data(monkeypatch):
-    days = pd.bdate_range("2025-01-01", periods=252)
-    returns = np.random.default_rng(3).normal(0.0005, 0.01, (252, 4))
-    close = pd.DataFrame(
-        100 * np.cumprod(1 + returns, axis=0), index=days, columns=["IWM", "QQQ", "SPY", "TLT"]
-    )
-    monkeypatch.setattr(
-        optimizer_service.yf, "download", lambda *a, **k: pd.concat({"Close": close}, axis=1)
-    )
+def test_optimizer_endpoint_uses_market_data(market):
     body = client.get("/api/portfolio/optimizer").json()
     assert list(body["weights"]) == ["SPY", "QQQ", "IWM", "TLT"]
     assert sum(body["weights"].values()) == pytest.approx(1, abs=0.001)

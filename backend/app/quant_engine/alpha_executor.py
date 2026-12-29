@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from app.quant_engine.formula_parser import evaluate_formula
-from app.quant_engine.market_data import fetch_price_history
+from app.quant_engine.market_data import load_prices
 from app.quant_engine.metrics import calculate_metrics
 
 
@@ -11,7 +11,7 @@ def run_alpha_formula(
     formula: str = "rolling_mean(close, 20) > rolling_mean(close, 50)",
     transaction_cost: float = 0.001,
 ):
-    prices = fetch_price_history(ticker, period="1y")
+    prices = load_prices(ticker, "1Y")
     df = pd.DataFrame(prices)
 
     df["returns"] = df["close"].pct_change().fillna(0)

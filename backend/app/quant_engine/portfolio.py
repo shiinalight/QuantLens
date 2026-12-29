@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
-import yfinance as yf
 
+from app.quant_engine.market_data import load_closes
 from app.quant_engine.metrics import calculate_metrics
 from scipy.optimize import minimize
 
@@ -65,15 +65,11 @@ def risk_parity_weights(cov_matrix):
     return weights
 
 
-def build_optimized_portfolio(method="equal_weight", tickers=None, period="1y"):
+def build_optimized_portfolio(method="equal_weight", tickers=None):
     if tickers is None:
         tickers = ["SPY", "AAPL", "MSFT", "NVDA", "TSLA"]
 
-    data = yf.download(tickers, period=period, auto_adjust=True, progress=False)["Close"]
-
-    if isinstance(data, pd.Series):
-        data = data.to_frame()
-
+    data = load_closes(tickers)
     returns = data.pct_change().dropna()
     mean_returns = returns.mean()
     cov_matrix = returns.cov()

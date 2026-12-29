@@ -34,8 +34,6 @@ def portfolio_volatility(
 
     return float(np.sqrt(variance))
 
-TRADING_DAYS = 252
-
 
 def sharpe_ratio(
     portfolio_return: float,

@@ -1,108 +1,136 @@
+import threading
+import time
+
 import numpy as np
 import pandas as pd
 import yfinance as yf
 
+from app.quant_engine.config import periods_per_year
 
-def _to_period(timeframe: str) -> str:
-    mapping = {
-        "1M": "1mo",
-        "3M": "3mo",
-        "6M": "6mo",
-        "1Y": "1y",
-        "3Y": "3y",
-        "5Y": "5y",
-    }
-    return mapping.get(timeframe.upper(), "1y")
+CACHE_SECONDS = 600
+
+TIMEFRAME_MONTHS = {"1M": 1, "3M": 3, "6M": 6, "1Y": 12, "3Y": 36, "5Y": 60}
+
+# More history than the timeframe itself, so that rolling windows of up to a
+# year are already filled on the first day that is shown.
+DOWNLOAD_PERIODS = {"3Y": "5y", "5Y": "10y"}
+DEFAULT_PERIOD = "2y"
+
+_cache = {}
+_cache_lock = threading.Lock()
 
 
-def fetch_price_history(ticker: str = "SPY", period: str = "1y"):
-    data = yf.download(
-        ticker,
-        period=period,
-        auto_adjust=True,
-        progress=False,
-        group_by="column",
-    )
+class MarketDataError(ValueError):
+    """The data provider returned no usable prices."""
 
-    if data.empty:
-        raise ValueError(f"No data found for ticker: {ticker}")
+
+def download_prices(tickers, period: str) -> pd.DataFrame:
+    """Download daily prices, reusing any result from the last ten minutes."""
+    key = (tickers if isinstance(tickers, str) else tuple(tickers), period)
+
+    with _cache_lock:
+        cached = _cache.get(key)
+        if cached and time.monotonic() - cached[0] < CACHE_SECONDS:
+            return cached[1].copy()
+
+        data = yf.download(
+            tickers if isinstance(tickers, str) else list(tickers),
+            period=period,
+            auto_adjust=True,
+            progress=False,
+        )
+        if data is None or data.empty:
+            raise MarketDataError(f"No price data found for {tickers}")
+
+        # Yahoo sometimes skips a ticker. Do not keep such a partial answer.
+        if not pd.DataFrame(data["Close"]).isna().all().any():
+            _cache[key] = (time.monotonic(), data)
+        return data.copy()
+
+
+def fetch_price_history(ticker: str, period: str) -> pd.DataFrame:
+    """Daily date, close and volume for one ticker."""
+    data = download_prices(ticker, period)
 
     if isinstance(data.columns, pd.MultiIndex):
         data.columns = data.columns.get_level_values(0)
 
-    data = data.reset_index()
+    data = data.dropna(subset=["Close"])
+    return pd.DataFrame(
+        {
+            "date": data.index.strftime("%Y-%m-%d"),
+            "close": data["Close"].astype(float).to_numpy(),
+            "volume": data["Volume"].fillna(0).astype(int).to_numpy(),
+        }
+    )
 
-    prices = []
-    for _, row in data.iterrows():
-        date_value = pd.to_datetime(row["Date"])
 
-        prices.append(
-            {
-                "date": date_value.strftime("%Y-%m-%d"),
-                "close": round(float(row["Close"]), 2),
-                "volume": int(row["Volume"]),
-            }
-        )
+def in_timeframe(dates, timeframe: str) -> np.ndarray:
+    """True for the dates inside the timeframe, counted back from the last date."""
+    dates = pd.DatetimeIndex(dates)
+    months = TIMEFRAME_MONTHS.get(timeframe.upper(), 12)
+    return np.asarray(dates >= dates[-1] - pd.DateOffset(months=months))
 
-    return prices
+
+def load_history(ticker: str, timeframe: str) -> pd.DataFrame:
+    """Prices for the timeframe plus the earlier days that indicators need."""
+    period = DOWNLOAD_PERIODS.get(timeframe.upper(), DEFAULT_PERIOD)
+    return fetch_price_history(ticker, period)
+
+
+def load_prices(ticker: str, timeframe: str) -> pd.DataFrame:
+    """Prices for exactly the selected timeframe."""
+    history = load_history(ticker, timeframe)
+    return history[in_timeframe(history["date"], timeframe)].reset_index(drop=True)
+
+
+def load_closes(tickers: list[str], timeframe: str = "1Y") -> pd.DataFrame:
+    """Closing prices of several tickers, on days when all of them traded."""
+    period = DOWNLOAD_PERIODS.get(timeframe.upper(), DEFAULT_PERIOD)
+    closes = download_prices(tickers, period)["Close"][list(tickers)].dropna()
+    if len(closes) < 3:
+        raise MarketDataError(f"Not enough price data for {tickers}")
+    return closes[in_timeframe(closes.index, timeframe)]
 
 
 def build_market_payload(ticker: str = "SPY", timeframe: str = "1Y"):
-    prices = fetch_price_history(ticker, period=_to_period(timeframe))
+    df = load_prices(ticker, timeframe)
+    annual = periods_per_year(ticker)
 
-    df = pd.DataFrame(prices)
-    df["date_dt"] = pd.to_datetime(df["date"])
     df["returns"] = df["close"].pct_change()
-    df["equity"] = (1 + df["returns"].fillna(0)).cumprod() * 100
-    df["rolling_max"] = df["equity"].cummax()
-    df["drawdown"] = (df["equity"] / df["rolling_max"] - 1) * 100
+    df["equity"] = df["close"] / df["close"].iloc[0] * 100
+    df["drawdown"] = (df["equity"] / df["equity"].cummax() - 1) * 100
 
-    monthly_df = df.copy()
-    monthly_df["month"] = monthly_df["date_dt"].dt.strftime("%b %y")
-    monthly_returns = (
-        monthly_df.groupby("month", sort=False)["close"]
-        .agg(lambda x: (x.iloc[-1] / x.iloc[0] - 1) * 100)
-        .reset_index()
+    df["month"] = pd.to_datetime(df["date"]).dt.strftime("%b %y")
+    monthly_returns = df.groupby("month", sort=False)["close"].agg(
+        lambda x: (x.iloc[-1] / x.iloc[0] - 1) * 100
     )
 
-    monthly = [
-        {"month": row["month"], "return": round(float(row["close"]), 2)}
-        for _, row in monthly_returns.iterrows()
-    ]
-
-    total_return = ((df["close"].iloc[-1] / df["close"].iloc[0]) - 1) * 100
-    volatility = df["returns"].std() * np.sqrt(252) * 100
-
-    average_daily_return = df["returns"].mean()
     daily_volatility = df["returns"].std()
     sharpe_ratio = (
-        (average_daily_return / daily_volatility) * np.sqrt(252)
-        if daily_volatility != 0
+        df["returns"].mean() / daily_volatility * np.sqrt(annual)
+        if daily_volatility > 0
         else 0
     )
-
-    max_drawdown = df["drawdown"].min()
-
-    equity = [
-        {"date": row["date"], "value": round(float(row["equity"]), 2)}
-        for _, row in df.iterrows()
-    ]
-
-    drawdown = [
-        {"date": row["date"], "dd": round(float(row["drawdown"]), 2)}
-        for _, row in df.iterrows()
-    ]
 
     return {
         "ticker": ticker,
         "timeframe": timeframe.upper(),
         "price": round(float(df["close"].iloc[-1]), 2),
-        "total_return": round(float(total_return), 2),
-        "volatility": round(float(volatility), 2),
+        "total_return": round(float(df["equity"].iloc[-1] - 100), 2),
+        "volatility": round(float(daily_volatility * np.sqrt(annual) * 100), 2),
         "sharpe_ratio": round(float(sharpe_ratio), 2),
-        "max_drawdown": round(float(max_drawdown), 2),
-        "monthly": monthly,
-        "equity": equity,
-        "drawdown": drawdown,
-        "prices": prices,
+        "max_drawdown": round(float(df["drawdown"].min()), 2),
+        "monthly": [
+            {"month": month, "return": round(float(value), 2)}
+            for month, value in monthly_returns.items()
+        ],
+        "equity": [
+            {"date": date, "value": round(float(value), 2)}
+            for date, value in zip(df["date"], df["equity"])
+        ],
+        "drawdown": [
+            {"date": date, "dd": round(float(value), 2)}
+            for date, value in zip(df["date"], df["drawdown"])
+        ],
     }

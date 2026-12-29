@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from app.quant_engine.market_data import fetch_price_history
+from app.quant_engine.market_data import load_prices
 from app.quant_engine.metrics import calculate_metrics
 
 
@@ -11,7 +11,7 @@ def moving_average_crossover(
     long_window: int = 50,
     transaction_cost: float = 0.001,
 ):
-    prices = fetch_price_history(ticker, period="1y")
+    prices = load_prices(ticker, "1Y")
     df = pd.DataFrame(prices)
 
     df["returns"] = df["close"].pct_change().fillna(0)
@@ -69,7 +69,7 @@ def moving_average_crossover(
 
 
 def mean_reversion(ticker: str = "SPY", lookback: int = 5):
-    prices = fetch_price_history(ticker, period="1y")
+    prices = load_prices(ticker, "1Y")
     df = pd.DataFrame(prices)
 
     df["returns"] = df["close"].pct_change().fillna(0)
@@ -127,7 +127,7 @@ def mean_reversion(ticker: str = "SPY", lookback: int = 5):
 
 
 def momentum(ticker: str = "SPY", lookback: int = 20):
-    prices = fetch_price_history(ticker, period="1y")
+    prices = load_prices(ticker, "1Y")
     df = pd.DataFrame(prices)
 
     df["returns"] = df["close"].pct_change().fillna(0)
@@ -182,7 +182,7 @@ def momentum(ticker: str = "SPY", lookback: int = 20):
         ],
     }
 def volatility_breakout(ticker: str = "SPY", lookback: int = 20):
-    prices = fetch_price_history(ticker, period="1y")
+    prices = load_prices(ticker, "1Y")
     df = pd.DataFrame(prices)
 
     df["returns"] = df["close"].pct_change().fillna(0)
