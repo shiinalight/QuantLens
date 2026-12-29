@@ -4,7 +4,7 @@ QuantLens is a quantitative finance dashboard I built to learn backtesting and r
 
 **Live app:** [quant-lens-five.vercel.app](https://quant-lens-five.vercel.app) (the free server sleeps when idle, so the first load can take a minute or two)
 
-**Study:** [Does 20-day momentum survive costs and out-of-sample testing?](./research/RESULTS.md)
+**Study:** [Does 20-day momentum survive costs and out-of-sample testing?](./research/RESULTS.md) On six ETFs from 2016 to 2026, I found no reliable evidence that it does.
 
 ## Dashboard Overview
 
