@@ -60,7 +60,7 @@ def build_market_payload(ticker: str = "SPY", timeframe: str = "1Y"):
     monthly_df = df.copy()
     monthly_df["month"] = monthly_df["date_dt"].dt.strftime("%b %y")
     monthly_returns = (
-        monthly_df.groupby("month")["close"]
+        monthly_df.groupby("month", sort=False)["close"]
         .agg(lambda x: (x.iloc[-1] / x.iloc[0] - 1) * 100)
         .reset_index()
     )
